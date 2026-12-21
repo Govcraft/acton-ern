@@ -1,0 +1,11 @@
+[package]
+name = "acton-ern-no-alloc"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+panic = "abort"
+
+[dependencies]
+acton-ern = { version = "4.0.0", path = "../..", default-features = false }
