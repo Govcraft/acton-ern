@@ -1,6 +1,41 @@
 #[cfg(feature = "serde")]
 mod serde_tests {
+    use acton_ern::prelude::ErnError;
     use acton_ern::{Account, Category, Domain, EntityRoot, Ern, Part, Parts, SHA1Name};
+    use serde_test::{Token, assert_de_tokens_error, assert_tokens};
+
+    #[test]
+    fn round_trip_preserves_named_structs_and_newtypes() -> Result<(), ErnError> {
+        let ern: Ern = "ern:app:queue:team:pool_01h455vb4pex5vsknk084sn02q/inbox".parse()?;
+        assert_tokens(
+            &ern,
+            &[
+                Token::Struct {
+                    name: "Ern",
+                    len: 5,
+                },
+                Token::Str("domain"),
+                Token::NewtypeStruct { name: "Domain" },
+                Token::Str("app"),
+                Token::Str("category"),
+                Token::NewtypeStruct { name: "Category" },
+                Token::Str("queue"),
+                Token::Str("account"),
+                Token::NewtypeStruct { name: "Account" },
+                Token::Str("team"),
+                Token::Str("root"),
+                Token::Str("pool_01h455vb4pex5vsknk084sn02q"),
+                Token::Str("parts"),
+                Token::NewtypeStruct { name: "Parts" },
+                Token::Seq { len: Some(1) },
+                Token::NewtypeStruct { name: "Part" },
+                Token::Str("inbox"),
+                Token::SeqEnd,
+                Token::StructEnd,
+            ],
+        );
+        Ok(())
+    }
 
     #[test]
     fn rejects_path_separators_inside_one_segment() {
@@ -8,6 +43,10 @@ mod serde_tests {
             "root":"pool_01h455vb4pex5vsknk084sn02q","parts":["a/b"]}"#;
         assert!(serde_json::from_str::<Ern>(json).is_err());
         assert!(serde_yaml::from_str::<Parts>("- a/b").is_err());
+        assert_de_tokens_error::<Part>(
+            &[Token::NewtypeStruct { name: "Part" }, Token::Str("a/b")],
+            &ErnError::InvalidPartFormat.to_string(),
+        );
     }
 
     #[test]

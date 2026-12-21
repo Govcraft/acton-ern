@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Serde deserialization applies constructor validation. Invalid data that
   previously bypassed validation, such as an empty domain or a path segment
   containing `/`, now returns an error.
+- Formats that preserve Serde type names can read back the `Ern` structure
+  and named components written by the serializer.
 - Length errors now report the UTF-8 byte limits the constructors enforce.
 
 ### Changed

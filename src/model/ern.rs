@@ -524,6 +524,7 @@ impl serde::Serialize for Ern {
 impl<'de> serde::Deserialize<'de> for Ern {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(serde::Deserialize)]
+        #[serde(rename = "Ern")]
         struct ErnFields {
             domain: Domain,
             category: Category,
