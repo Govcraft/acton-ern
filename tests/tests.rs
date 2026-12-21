@@ -6,6 +6,20 @@ const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
 const WORKER: &str = "worker_01h455vb4pex5vsknk084sn02q";
 
 #[test]
+fn errors_expose_the_component_and_underlying_typeid_failure() {
+    use core::error::Error;
+
+    let empty = Domain::new("").unwrap_err();
+    assert_eq!(empty.to_string(), "Failed to parse Domain: cannot be empty");
+    assert!(empty.source().is_none());
+
+    let invalid = EntityRoot::new_v7("bad prefix", 0, &[0; 10]).unwrap_err();
+    let cause = invalid.source().unwrap();
+    assert!(cause.is::<mti::prelude::MagicTypeIdError>());
+    assert_eq!(invalid.to_string(), format!("Entity Root Error: {cause}"));
+}
+
+#[test]
 fn builder_component_hooks_select_the_root_and_path() -> Result<(), ErnError> {
     assert!(Domain::build_root(POOL).is_none());
     assert_eq!(EntityRoot::build_root(POOL), Some(POOL.parse()));
