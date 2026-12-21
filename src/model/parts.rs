@@ -3,8 +3,6 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::hash::{Hash, Hasher};
 
-use derive_new::new;
-
 use crate::Part;
 use crate::errors::ErnError;
 
@@ -25,11 +23,16 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_MAX_PARTS: usize = 10;
 
 /// Represents a collection of parts in the ERN (Entity Resource Name), handling multiple segments.
-#[derive(new, Debug, PartialEq, Clone, Eq, Default, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Clone, Eq, Default, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Parts(pub(crate) Vec<Part>);
 
 impl Parts {
+    /// Takes ownership of validated segments without imposing a depth limit.
+    pub fn new(parts: Vec<Part>) -> Self {
+        Self(parts)
+    }
+
     /// Adds a part to the collection, bounded by [`DEFAULT_MAX_PARTS`].
     ///
     /// # Arguments

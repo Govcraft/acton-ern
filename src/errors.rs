@@ -1,55 +1,83 @@
 use alloc::string::String;
 use core::convert::Infallible;
+use core::error::Error;
+use core::fmt;
+use mti::prelude::MagicTypeIdError;
 
-/// Errors that can occur when working with Entity Resource Names (ERNs).
-///
-/// This enum provides specific error types for various failure scenarios
-/// when creating, parsing, or manipulating ERNs.
-#[derive(Debug, thiserror::Error, PartialEq)]
+/// Errors returned when building, parsing or modifying an ERN.
+#[derive(Debug, PartialEq)]
 pub enum ErnError {
-    /// Error when parsing a component fails validation
-    #[error("Failed to parse {0}: {1}")]
+    /// A component failed validation. The fields identify the component and the reason.
     ParseFailure(&'static str, String),
 
-    /// Error when a part contains invalid characters (starts with ':' or contains '/')
-    #[error("Part has invalid format (starts with ':' or contains '/')")]
+    /// A part starts with `:` or contains `/`.
     IllegalPartFormat,
 
-    /// Error when an invalid prefix is used in the builder
-    #[error("Builder Error - Invalid prefix: {0}")]
+    /// The builder received an invalid component prefix.
     InvalidPrefix(String),
 
-    /// Error when an unexpected part is provided to the builder
-    #[error("Builder Error - Unexpected part: {0}")]
+    /// The builder received an unexpected part.
     UnexpectedPart(String),
 
-    /// Error when a part has an invalid format
-    #[error("Builder Error - Part has invalid format")]
+    /// A path segment contains a reserved separator.
     InvalidPartFormat,
 
-    /// Error when generating an ID fails
-    #[error("Root Error - Generating an Id failed: {0}")]
+    /// The requested identifier could not be generated.
     IdGenerationFailure(String),
 
-    /// Error when a required part is missing
-    #[error("Builder Error - Missing required part: {0}")]
+    /// A required component is missing.
     MissingPart(String),
 
-    /// Error when an ERN string has an invalid format
-    #[error("ERN has invalid format")]
+    /// The input has an invalid scheme or lacks a required field.
     InvalidFormat,
 
-    /// Error that should never occur (from Infallible conversions)
-    #[error("Infallible error")]
+    /// Reserved for conversions from [`Infallible`].
     InfallibleError,
 
-    /// Error from the underlying MagicTypeId library
-    #[error("Entity Root Error: {0}")]
-    EntityRootError(#[from] mti::prelude::MagicTypeIdError),
+    /// The underlying TypeID library rejected the root.
+    EntityRootError(MagicTypeIdError),
+}
+
+impl fmt::Display for ErnError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ParseFailure(component, reason) => {
+                write!(f, "Failed to parse {component}: {reason}")
+            }
+            Self::IllegalPartFormat => {
+                f.write_str("Part has invalid format (starts with ':' or contains '/')")
+            }
+            Self::InvalidPrefix(prefix) => write!(f, "Builder Error - Invalid prefix: {prefix}"),
+            Self::UnexpectedPart(part) => write!(f, "Builder Error - Unexpected part: {part}"),
+            Self::InvalidPartFormat => f.write_str("Builder Error - Part has invalid format"),
+            Self::IdGenerationFailure(reason) => {
+                write!(f, "Root Error - Generating an Id failed: {reason}")
+            }
+            Self::MissingPart(part) => write!(f, "Builder Error - Missing required part: {part}"),
+            Self::InvalidFormat => f.write_str("ERN has invalid format"),
+            Self::InfallibleError => f.write_str("Infallible error"),
+            Self::EntityRootError(error) => write!(f, "Entity Root Error: {error}"),
+        }
+    }
+}
+
+impl Error for ErnError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::EntityRootError(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<MagicTypeIdError> for ErnError {
+    fn from(error: MagicTypeIdError) -> Self {
+        Self::EntityRootError(error)
+    }
 }
 
 impl From<Infallible> for ErnError {
-    fn from(_: Infallible) -> Self {
-        ErnError::InfallibleError
+    fn from(value: Infallible) -> Self {
+        match value {}
     }
 }

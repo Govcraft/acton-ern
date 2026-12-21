@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Parsing, building and formatting ERNs allocate fewer temporary strings.
+- The crate uses `core::error::Error` and a direct `Parts` constructor, removing
+  the `thiserror` and `derive-new` dependencies.
 - Matching version tags now publish through crates.io Trusted Publishing
   after the package dry run and CI pass.
 
