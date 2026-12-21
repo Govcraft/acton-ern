@@ -20,20 +20,18 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 fn preserve_or_hash(value: &str) -> MagicTypeId {
     value
         .parse::<MagicTypeId>()
-        .unwrap_or_else(|_| value.create_type_id::<V5>())
+        .unwrap_or_else(|_| value.create_type_id_v5(NamespaceId::DNS, value.as_bytes()))
 }
 
 /// Represents a content-addressable identifier in an Entity Resource Name (ERN).
 ///
-/// `SHA1Name` uses the UUID v5 algorithm (based on SHA1 hash) to generate
-/// deterministic, content-addressable identifiers. Unlike `EntityRoot` which
-/// generates different IDs for the same input (incorporating timestamps),
-/// `SHA1Name` will always generate the same ID for the same input content.
+/// A complete TypeID is preserved. For any other input, the UUIDv5 suffix
+/// uses the DNS namespace and all the original UTF-8 bytes. Two inputs such
+/// as `report-1` and `report-2` can share the sanitized prefix `report`
+/// while retaining distinct suffixes.
 ///
-/// This makes `SHA1Name` ideal for:
-/// - Content-addressable resources where the same content should have the same identifier
-/// - Deterministic resource naming where reproducibility is important
-/// - Scenarios where you want to avoid duplicate resources with the same content
+/// Before version 4, bare names used the UUIDv5 of an empty name. Pass the
+/// full stored TypeID to keep a previously assigned identifier.
 #[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
 #[cfg_attr(feature = "std", derive(Default))]
 pub struct SHA1Name {
@@ -86,24 +84,11 @@ impl SHA1Name {
 
     /// Creates a new `SHA1Name` with the given value.
     ///
-    /// This method generates a deterministic, content-addressable identifier using
-    /// the UUID v5 algorithm based on SHA1 hash. Unlike `EntityRoot`, the same input
-    /// value will always produce the same ID, making it suitable for content-addressable
-    /// resources.
+    /// Accepts a complete TypeID or 1 to 1024 bytes of content.
     ///
-    /// # Arguments
+    /// # Errors
     ///
-    /// * `value` - The string value to use for generating the SHA1 hash
-    ///
-    /// # Validation Rules
-    ///
-    /// * Value cannot be empty
-    /// * Value must be between 1 and 1024 characters
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(SHA1Name)` - If validation passes
-    /// * `Err(ErnError)` - If validation fails
+    /// Returns [`ErnError::ParseFailure`] for empty or oversized inputs.
     ///
     /// # Example
     ///
@@ -119,28 +104,7 @@ impl SHA1Name {
     /// # }
     /// ```
     pub fn new(value: String) -> Result<Self, ErnError> {
-        // Check if empty
-        if value.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "SHA1Name",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if value.len() > 1024 {
-            return Err(ErnError::ParseFailure(
-                "SHA1Name",
-                format!(
-                    "length exceeds maximum of 1024 characters (got {})",
-                    value.len()
-                ),
-            ));
-        }
-
-        Ok(SHA1Name {
-            name: preserve_or_hash(&value),
-        })
+        value.parse()
     }
 }
 
@@ -157,18 +121,7 @@ impl core::str::FromStr for SHA1Name {
 
     /// Creates a `SHA1Name` from a string.
     ///
-    /// This method generates a deterministic, content-addressable identifier using
-    /// the UUID v5 algorithm based on SHA1 hash. The same input string will always
-    /// produce the same ID.
-    ///
-    /// # Arguments
-    ///
-    /// * `s` - The string value to use for generating the SHA1 hash
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(SHA1Name)` - If validation passes
-    /// * `Err(ErnError)` - If validation fails
+    /// Accepts the same inputs as [`SHA1Name::new`].
     ///
     /// # Example
     ///

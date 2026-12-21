@@ -5,6 +5,16 @@ All notable changes to the Acton ERN project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - Unreleased
+
+### Breaking changes
+
+- `SHA1Name` now derives UUIDv5 from the full UTF-8 input in the DNS namespace.
+  Earlier versions hashed an empty name, so `report-1` and `report-2` produced
+  the same identifier. Recomputing a root from its original content changes
+  the ID. Pass the complete stored TypeID or parse the stored ERN to preserve
+  existing identities.
+
 ## [1.0.0]
 
 ### Added

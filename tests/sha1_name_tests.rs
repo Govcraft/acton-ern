@@ -1,6 +1,30 @@
 use acton_ern::prelude::*;
 
 #[test]
+fn sanitized_prefix_does_not_determine_the_v5_suffix() -> Result<(), ErnError> {
+    let first: SHA1Name = "report-1".parse()?;
+    let second: SHA1Name = "report-2".parse()?;
+    assert_eq!(first.name().prefix(), second.name().prefix());
+    assert_ne!(first.name().suffix(), second.name().suffix());
+    Ok(())
+}
+
+#[test]
+fn previously_stored_v5_ids_are_preserved() -> Result<(), ErnError> {
+    let stored = "report_2eqm10h0s8bnmrrh7ca29sr2b7";
+    let name: SHA1Name = stored.parse()?;
+    assert_eq!(name.as_str(), stored);
+    let ern = ErnBuilder::new()
+        .with::<Domain>("example")?
+        .with::<Category>("reports")?
+        .with::<Account>("tenant")?
+        .with::<SHA1Name>(stored)?
+        .build()?;
+    assert_eq!(ern.root().as_str(), stored);
+    Ok(())
+}
+
+#[test]
 fn test_sha1name_in_ern() -> anyhow::Result<()> {
     // Create an ERN using SHA1Name
     let ern: Result<Ern, ErnError> = ErnBuilder::new()
