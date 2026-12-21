@@ -71,11 +71,13 @@ extern crate alloc;
 #[doc = include_str!("../README.md")]
 mod readme {}
 
+pub use borrowed::{ErnParseError, ErnRef};
 pub use builder::*;
 pub use model::*;
 pub use parser::*;
 pub use traits::*;
 
+mod borrowed;
 mod builder;
 mod errors;
 mod fields;
@@ -91,6 +93,7 @@ pub mod prelude {
     //! Import this module with `use acton_ern::prelude::*;` to get access to all the commonly used
     //! types and traits without having to import them individually.
 
+    pub use super::borrowed::{ErnParseError, ErnRef};
     pub use super::builder::ErnBuilder;
     pub use super::errors::ErnError;
     pub use super::model::{
