@@ -23,7 +23,7 @@ impl Account {
     /// # Validation Rules
     ///
     /// * Account cannot be empty
-    /// * Account must be between 1 and 63 characters
+    /// * Account must be between 1 and 63 UTF-8 bytes
     /// * Account can only contain alphanumeric characters, hyphens, and underscores
     /// * Account cannot start or end with a hyphen or underscore
     ///
@@ -46,10 +46,7 @@ impl Account {
         if val.len() > 63 {
             return Err(ErnError::ParseFailure(
                 "Account",
-                format!(
-                    "length exceeds maximum of 63 characters (got {})",
-                    val.len()
-                ),
+                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
             ));
         }
 
@@ -175,7 +172,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "Account");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 63 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long account"),
         }

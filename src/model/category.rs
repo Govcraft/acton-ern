@@ -23,7 +23,7 @@ impl Category {
     /// # Validation Rules
     ///
     /// * Category cannot be empty
-    /// * Category must be between 1 and 63 characters
+    /// * Category must be between 1 and 63 UTF-8 bytes
     /// * Category can only contain alphanumeric characters and hyphens
     /// * Category cannot start or end with a hyphen
     ///
@@ -46,10 +46,7 @@ impl Category {
         if val.len() > 63 {
             return Err(ErnError::ParseFailure(
                 "Category",
-                format!(
-                    "length exceeds maximum of 63 characters (got {})",
-                    val.len()
-                ),
+                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
             ));
         }
 
@@ -173,7 +170,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "Category");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 63 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long category"),
         }

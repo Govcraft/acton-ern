@@ -28,7 +28,7 @@ impl Part {
     /// # Validation Rules
     ///
     /// * Part cannot be empty
-    /// * Part must be between 1 and 63 characters
+    /// * Part must be between 1 and 63 UTF-8 bytes
     /// * Part cannot contain ':' or '/' characters (reserved for ERN syntax)
     /// * Part can only contain alphanumeric characters, hyphens, underscores, and dots
     ///
@@ -56,10 +56,7 @@ impl Part {
         if value.len() > 63 {
             return Err(ErnError::ParseFailure(
                 "Part",
-                format!(
-                    "length exceeds maximum of 63 characters (got {})",
-                    value.len()
-                ),
+                format!("length exceeds maximum of 63 bytes (got {})", value.len()),
             ));
         }
 
@@ -148,7 +145,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "Part");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 63 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long part"),
         }

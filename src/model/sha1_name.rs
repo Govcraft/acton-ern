@@ -150,10 +150,7 @@ impl core::str::FromStr for SHA1Name {
         if s.len() > 1024 {
             return Err(ErnError::ParseFailure(
                 "SHA1Name",
-                format!(
-                    "length exceeds maximum of 1024 characters (got {})",
-                    s.len()
-                ),
+                format!("length exceeds maximum of 1024 bytes (got {})", s.len()),
             ));
         }
 
@@ -260,7 +257,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "SHA1Name");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 1024 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long SHA1Name"),
         }

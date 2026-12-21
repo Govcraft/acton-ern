@@ -27,7 +27,7 @@ impl Domain {
     /// # Validation Rules
     ///
     /// * Domain cannot be empty
-    /// * Domain must be between 1 and 63 characters
+    /// * Domain must be between 1 and 63 UTF-8 bytes
     /// * Domain can only contain alphanumeric characters, hyphens, and dots
     /// * Domain cannot start or end with a hyphen
     ///
@@ -50,10 +50,7 @@ impl Domain {
         if val.len() > 63 {
             return Err(ErnError::ParseFailure(
                 "Domain",
-                format!(
-                    "length exceeds maximum of 63 characters (got {})",
-                    val.len()
-                ),
+                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
             ));
         }
 
@@ -167,7 +164,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "Domain");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 63 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long domain"),
         }

@@ -199,7 +199,7 @@ impl core::str::FromStr for EntityRoot {
         if s.len() > 255 {
             return Err(ErnError::ParseFailure(
                 "EntityRoot",
-                format!("length exceeds maximum of 255 characters (got {})", s.len()),
+                format!("length exceeds maximum of 255 bytes (got {})", s.len()),
             ));
         }
 
@@ -313,7 +313,7 @@ mod tests {
         match result {
             Err(ErnError::ParseFailure(component, msg)) => {
                 assert_eq!(component, "EntityRoot");
-                assert!(msg.contains("length exceeds maximum"));
+                assert!(msg.contains("maximum of 255 bytes"));
             }
             _ => panic!("Expected ParseFailure error for too long EntityRoot"),
         }
