@@ -9,7 +9,7 @@ use derive_more::{AsRef, From, Into};
 use serde::{Deserialize, Serialize};
 
 /// Represents an account identifier in the ERN (Entity Resource Name) system.
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Account(pub(crate) String);
 

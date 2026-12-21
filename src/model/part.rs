@@ -9,7 +9,7 @@ use crate::errors::ErnError;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-#[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Part(pub(crate) String);
 

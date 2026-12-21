@@ -1,7 +1,51 @@
 use acton_ern::prelude::*;
+use std::collections::BTreeSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
 const WORKER: &str = "worker_01h455vb4pex5vsknk084sn02q";
+
+#[test]
+fn ordered_collections_distinguish_every_component() -> Result<(), ErnError> {
+    let base = Ern::with_root(POOL)?;
+    let child = base.add_part("child")?;
+    let mut keys = BTreeSet::new();
+    for text in [
+        format!("ern:other:reactive:component:{POOL}"),
+        format!("ern:acton:other:component:{POOL}"),
+        format!("ern:acton:reactive:other:{POOL}"),
+        format!("ern:acton:reactive:component:{WORKER}"),
+        format!("ern:acton:reactive:component:{POOL}/sibling"),
+    ] {
+        let other = ErnParser::new(text).parse()?;
+        assert!(!child.is_child_of(&other));
+        assert!(!child.add_part("leaf")?.is_child_of(&other));
+        assert!(keys.insert(other));
+    }
+    assert!(keys.insert(base.clone()));
+    assert!(keys.insert(child));
+    assert!(!keys.insert(ErnParser::new(base.to_string()).parse()?));
+    Ok(())
+}
+
+#[test]
+fn hashes_preserve_identity_and_include_the_path() -> Result<(), ErnError> {
+    fn hash(value: &impl Hash) -> u64 {
+        let mut state = DefaultHasher::new();
+        value.hash(&mut state);
+        state.finish()
+    }
+    let base = Ern::with_root(POOL)?;
+    let child = base.add_part("child")?;
+    let sibling = base.add_part("sibling")?;
+    assert_eq!(
+        hash(&child),
+        hash(&ErnParser::new(child.to_string()).parse()?)
+    );
+    assert_ne!(hash(&child), hash(&sibling));
+    assert_ne!(hash(child.parts()), hash(sibling.parts()));
+    Ok(())
+}
 
 #[test]
 fn builder_preserves_a_formed_root() -> anyhow::Result<()> {

@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// an ERN. With the default `std` feature, a bare name gets a fresh UUIDv7 suffix.
 /// Without `std`, supply a complete ID or use [`EntityRoot::new_v7`] with your
 /// own clock and entropy. For deterministic roots, use [`crate::SHA1Name`].
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "std", derive(Default))]
 pub struct EntityRoot {
     /// The unique identifier for this root entity, generated using the `mti` crate's

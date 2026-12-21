@@ -9,7 +9,7 @@ use derive_more::{AsRef, Into};
 use serde::{Deserialize, Serialize};
 
 /// Represents a category in the ERN (Entity Resource Name) system, typically indicating the service.
-#[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Category(pub(crate) String);
 

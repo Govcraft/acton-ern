@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_MAX_PARTS: usize = 10;
 
 /// Represents a collection of parts in the ERN (Entity Resource Name), handling multiple segments.
-#[derive(new, Debug, PartialEq, Clone, Eq, Default, PartialOrd)]
+#[derive(new, Debug, PartialEq, Clone, Eq, Default, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Parts(pub(crate) Vec<Part>);
 

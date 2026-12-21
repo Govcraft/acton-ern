@@ -5,22 +5,21 @@ use alloc::string::String;
 #[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc as Shared;
 use alloc::vec::Vec;
-use core::cmp::Ordering;
 use core::fmt;
 use core::fmt::{Display, Formatter};
-use core::hash::{Hash, Hasher};
 use core::ops::Add;
 
 use crate::errors::ErnError;
 use crate::model::parts::DEFAULT_MAX_PARTS;
 use crate::{Account, Category, Domain, EntityRoot, ErnComponent, Part, Parts};
 
-#[derive(Debug, PartialEq, Eq, Hash)]
+// Field order defines sorting. Keep the time-sortable TypeID first.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct ErnInner {
+    root: EntityRoot,
     domain: Domain,
     category: Category,
     account: Account,
-    root: EntityRoot,
     parts: Parts,
 }
 
@@ -36,12 +35,13 @@ struct ErnInner {
 /// - `root`: A unique identifier for the root of the resource hierarchy
 /// - `parts`: Optional path-like structure showing the resource's position within the hierarchy
 ///
-/// ERNs can be k-sortable when using `UnixTime` or `Timestamp` ID types, enabling
-/// efficient ordering and range queries.
+/// Sorting compares the root TypeID first, preserving UUIDv7 time ordering.
+/// For equal roots, the domain, category, account and path break ties in that
+/// order, so distinct resources stay distinct in ordered collections.
 ///
 /// Clones share the same data through `Arc` on targets with pointer-width atomics.
 /// Other targets use `Rc`, so `Ern` is neither `Send` nor `Sync` there.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Ern {
     inner: Shared<ErnInner>,
 }
@@ -429,32 +429,6 @@ impl Ern {
                 parts: Parts(self.inner.parts.0[..self.inner.parts.0.len() - 1].to_vec()),
             }))
         }
-    }
-}
-
-impl PartialEq for Ern {
-    fn eq(&self, other: &Self) -> bool {
-        Shared::ptr_eq(&self.inner, &other.inner) || self.inner == other.inner
-    }
-}
-
-impl Eq for Ern {}
-
-impl Hash for Ern {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.inner.hash(state);
-    }
-}
-
-impl Ord for Ern {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.inner.root.name().cmp(other.inner.root.name())
-    }
-}
-
-impl PartialOrd for Ern {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
