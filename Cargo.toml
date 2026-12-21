@@ -9,21 +9,20 @@ documentation = "https://docs.rs/acton-ern"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["ID", "resource-management", "cloud", "actor", "distributed-systems"]
-categories = ["api-bindings", "data-structures", "network-programming", "authentication"]
+categories = ["api-bindings", "data-structures", "network-programming", "authentication", "no-std"]
 
 # Features for optional components
 [features]
 default = ["std"]
-std = []
+std = ["mti/std", "serde?/std"]
 serde = ["dep:serde"]
 
 [dependencies]
-derive-new = "0.7.0"
-derive_more = { version = "2.0.1", features = ["full"]}
-thiserror = "2.0.12"
-mti = "2.0.0"
-# Optional dependencies
-serde = { version = "1.0.197", features = ["derive"], optional = true }
+derive-new = { version = "0.7.0", default-features = false }
+thiserror = { version = "2.0.21", default-features = false }
+mti = { version = "2.0.0", default-features = false, features = ["alloc"] }
+serde = { version = "1.0.230", features = ["alloc", "derive"], optional = true, default-features = false }
+derive_more = { version = "2.1.1", default-features = false, features = ["as_ref", "from", "into"] }
 
 [dev-dependencies]
 anyhow = "1.0.86"

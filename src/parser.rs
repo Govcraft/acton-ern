@@ -91,9 +91,13 @@ impl ErnParser {
 mod tests {
     use super::*;
 
+    const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
+
     #[test]
     fn test_valid_ern_parsing() {
-        let ern_str = "ern:custom:service:account123:root/resource/subresource".to_string();
+        let ern_str =
+            "ern:custom:service:account123:root_01h455vb4pex5vsknk084sn02q/resource/subresource"
+                .to_string();
         let parser: ErnParser = ErnParser::new(ern_str);
         let result = parser.parse();
 
@@ -114,17 +118,15 @@ mod tests {
 
     #[test]
     fn test_ern_with_invalid_part() -> anyhow::Result<()> {
-        let ern_str = "ern:domain:category:account:root/invalid:part";
+        let ern_str = "ern:domain:category:account:root_01h455vb4pex5vsknk084sn02q/invalid:part";
         let parser: ErnParser = ErnParser::new(ern_str.to_string());
-        let result = parser.parse();
-        assert!(result.is_err());
-        // assert!(result.unwrap_err().to_string().starts_with("Failed to parse Part"));
+        assert_eq!(parser.parse(), Err(ErnError::InvalidPartFormat));
         Ok(())
     }
 
     #[test]
     fn test_parse_round_trips_display_output() -> anyhow::Result<()> {
-        let ern = Ern::with_root("pool")?;
+        let ern = Ern::with_root(POOL)?;
         let reparsed = ErnParser::new(ern.to_string()).parse()?;
 
         assert_eq!(ern, reparsed);
@@ -134,7 +136,7 @@ mod tests {
 
     #[test]
     fn test_parse_round_trips_with_parts() -> anyhow::Result<()> {
-        let ern = Ern::with_root("pool")?
+        let ern = Ern::with_root(POOL)?
             .add_part("worker")?
             .add_part("inbox")?;
         let reparsed = ErnParser::new(ern.to_string()).parse()?;
@@ -146,7 +148,7 @@ mod tests {
     #[test]
     fn test_parse_is_idempotent() -> anyhow::Result<()> {
         // Repeated parses previously grew the prefix and minted a new suffix each time.
-        let expected = Ern::with_root("pool")?.to_string();
+        let expected = Ern::with_root(POOL)?.to_string();
         let mut current = expected.clone();
 
         for _ in 0..5 {
@@ -156,6 +158,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn test_parse_mints_root_for_bare_name() -> anyhow::Result<()> {
         // A bare name is not a formed identifier, so it still receives a fresh suffix.
@@ -169,7 +172,8 @@ mod tests {
 
     #[test]
     fn test_ern_parsing_with_owned_string() {
-        let ern_str = String::from("ern:custom:service:account123:root/resource");
+        let ern_str =
+            String::from("ern:custom:service:account123:root_01h455vb4pex5vsknk084sn02q/resource");
         let parser: ErnParser = ErnParser::new(ern_str);
         let result = parser.parse();
         assert!(result.is_ok());

@@ -217,6 +217,8 @@ impl Ern {
         }))
     }
 
+    /// Creates an ERN with the supplied domain and an automatically generated root.
+    #[cfg(feature = "std")]
     pub fn with_domain(domain: impl Into<String>) -> Result<Self, ErnError> {
         let domain = Domain::new(domain)?;
         Ok(Ern::from_inner(ErnInner {
@@ -228,6 +230,8 @@ impl Ern {
         }))
     }
 
+    /// Creates an ERN with the supplied category and an automatically generated root.
+    #[cfg(feature = "std")]
     pub fn with_category(category: impl Into<String>) -> Result<Self, ErnError> {
         let category = Category::new(category)?;
         Ok(Ern::from_inner(ErnInner {
@@ -239,6 +243,8 @@ impl Ern {
         }))
     }
 
+    /// Creates an ERN with the supplied account and an automatically generated root.
+    #[cfg(feature = "std")]
     pub fn with_account(account: impl Into<String>) -> Result<Self, ErnError> {
         let account = Account::new(account)?;
         Ok(Ern::from_inner(ErnInner {
@@ -515,6 +521,7 @@ impl Add for Ern {
     }
 }
 
+#[cfg(feature = "std")]
 impl Default for Ern {
     /// Provides a default ERN using the default values of all its components.
     ///
@@ -572,88 +579,30 @@ mod tests {
     use alloc::string::ToString;
     use alloc::vec;
     use core::str::FromStr;
-    use core::time::Duration;
-    use std::thread::sleep;
 
     use crate::Part;
 
     use super::*;
 
     #[test]
-    fn test_ern_timestamp_ordering() {
-        let ern1: Ern = Ern::with_root("root_a").unwrap();
-        sleep(Duration::from_millis(10));
-        let ern2: Ern = Ern::with_root("root_b").unwrap();
-        sleep(Duration::from_millis(10));
-        let ern3: Ern = Ern::with_root("root_c").unwrap();
+    fn timestamp_precedes_name_when_sorting() -> Result<(), ErnError> {
+        let earlier = EntityRoot::new_v7("zulu", 41, &[0xff; 10])?;
+        let later = EntityRoot::new_v7("alpha", 42, &[0; 10])?;
+        let first = Ern::with_root(earlier.as_str())?;
+        let second = Ern::with_root(later.as_str())?;
 
-        // Test ascending order
-        assert!(ern1 < ern2);
-        assert!(ern2 < ern3);
-        assert!(ern1 < ern3);
-
-        // Test descending order
-        assert!(ern3 > ern2);
-        assert!(ern2 > ern1);
-        assert!(ern3 > ern1);
-
-        // Test equality
-        let ern1_clone = ern1.clone();
-        assert_eq!(ern1, ern1_clone);
-
-        // Test sorting
-        let mut erns = vec![ern3.clone(), ern1.clone(), ern2.clone()];
+        assert!(first < second);
+        assert!(second > first);
+        assert_eq!(first, first.clone());
+        let mut erns = [second.clone(), first.clone()];
         erns.sort();
-        assert_eq!(erns, vec![ern1, ern2, ern3]);
+        assert_eq!(erns, [first, second]);
+        Ok(())
     }
 
-    #[test]
-    fn test_ern_unixtime_ordering() {
-        let ern1: Ern = Ern::with_root("root_a").unwrap();
-        sleep(Duration::from_millis(10));
-        let ern2: Ern = Ern::with_root("root_b").unwrap();
-        sleep(Duration::from_millis(10));
-        let ern3: Ern = Ern::with_root("root_c").unwrap();
-
-        // Test ascending order
-        assert!(ern1 < ern2);
-        assert!(ern2 < ern3);
-        assert!(ern1 < ern3);
-
-        // Test descending order
-        assert!(ern3 > ern2);
-        assert!(ern2 > ern1);
-        assert!(ern3 > ern1);
-
-        // Test equality
-        let ern1_clone = ern1.clone();
-        assert_eq!(ern1, ern1_clone);
-
-        // Test sorting
-        let mut erns = vec![ern3.clone(), ern1.clone(), ern2.clone()];
-        erns.sort();
-        assert_eq!(erns, vec![ern1, ern2, ern3]);
-    }
-
-    #[test]
-    fn test_ern_timestamp_unixtime_consistency() {
-        let ern_timestamp1: Ern = Ern::with_root("root_a").unwrap();
-        let ern_unixtime1: Ern = Ern::with_root("root_a").unwrap();
-
-        sleep(Duration::from_millis(10));
-
-        let ern_timestamp2: Ern = Ern::with_root("root_b").unwrap();
-        let ern_unixtime2: Ern = Ern::with_root("root_b").unwrap();
-
-        // Ensure that the ordering is consistent between Timestamp and UnixTime
-        assert_eq!(
-            ern_timestamp1 < ern_timestamp2,
-            ern_unixtime1 < ern_unixtime2
-        );
-    }
     #[test]
     fn test_ern_with_root() {
-        let ern: Ern = Ern::with_root("custom_root").unwrap();
+        let ern: Ern = Ern::with_root("custom_root_01h455vb4pex5vsknk084sn02q").unwrap();
         assert!(ern.root().as_str().starts_with("custom_root"));
         assert_eq!(*ern.domain(), Domain::default());
         assert_eq!(*ern.category(), Category::default());
@@ -662,14 +611,15 @@ mod tests {
     }
 
     #[test]
-    fn test_ern_with_new_root() {
-        let original_ern: Ern = Ern::default();
-        let new_ern: Ern = original_ern.with_new_root("new_root").unwrap();
-        assert!(new_ern.root().as_str().starts_with("new_root"));
+    fn test_ern_with_new_root() -> anyhow::Result<()> {
+        let original_ern = ern_with("original", &["inbox"])?;
+        let new_ern = original_ern.with_new_root("new_root_01h455vb4pex5vsknk084sn02q")?;
+        assert_eq!(new_ern.name(), "new_root");
         assert_eq!(new_ern.domain(), original_ern.domain());
         assert_eq!(new_ern.category(), original_ern.category());
         assert_eq!(new_ern.account(), original_ern.account());
         assert_eq!(new_ern.parts(), original_ern.parts());
+        Ok(())
     }
 
     /// Builds an ERN with fixed non-root components so `Add` tests differ only in root and parts.
@@ -678,7 +628,7 @@ mod tests {
             Domain::from_str("acton-internal")?,
             Category::from_str("hr")?,
             Account::from_str("company123")?,
-            EntityRoot::from_str(root)?,
+            EntityRoot::new_v7(root, 42, &[0; 10])?,
             parts
                 .iter()
                 .map(|p| Part::from_str(p))
@@ -713,8 +663,8 @@ mod tests {
     #[test]
     fn test_add_erns_preserves_child_name() -> anyhow::Result<()> {
         // The right-hand root must survive the operation; dropping it discarded half the input.
-        let parent = Ern::with_root("pool")?;
-        let child = (parent.clone() + Ern::with_root("worker")?)?;
+        let parent = ern_with("pool", &[])?;
+        let child = (parent.clone() + ern_with("worker", &[])?)?;
 
         assert!(child.to_string().contains("worker"));
         assert!(child.is_child_of(&parent));
@@ -771,6 +721,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn test_add_erns_preserves_prefixless_default_root() -> anyhow::Result<()> {
         let parent = ern_with("rootp", &[])?;
@@ -816,7 +767,7 @@ mod tests {
             Domain::new("custom")?,
             Category::new("service")?,
             Account::new("account123")?,
-            EntityRoot::new("root".to_string())?,
+            EntityRoot::new_v7("root", 42, &[0; 10])?,
             Parts::new(vec![Part::new("resource")?]),
         );
         assert!(

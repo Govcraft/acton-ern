@@ -34,7 +34,8 @@ fn preserve_or_hash(value: &str) -> MagicTypeId {
 /// - Content-addressable resources where the same content should have the same identifier
 /// - Deterministic resource naming where reproducibility is important
 /// - Scenarios where you want to avoid duplicate resources with the same content
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, Default, PartialOrd)]
+#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[cfg_attr(feature = "std", derive(Default))]
 pub struct SHA1Name {
     /// The unique identifier for this entity, generated using the `mti` crate's
     /// `MagicTypeId` type with UUID v5 algorithm.

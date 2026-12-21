@@ -1,16 +1,16 @@
-use acton_ern::EntityRoot;
 use acton_ern::prelude::*;
 
-//
-// /// Tests for the Acton Ern implementation
+const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
+const WORKER: &str = "worker_01h455vb4pex5vsknk084sn02q";
+
 #[test]
-fn test() -> anyhow::Result<()> {
+fn builder_preserves_a_formed_root() -> anyhow::Result<()> {
     // Create an ERN (Entity Resource Name) using the ErnBuilder with specified components
     let ern: Result<Ern, ErnError> = ErnBuilder::new()
         .with::<Domain>("acton-internal")?
         .with::<Category>("hr")?
         .with::<Account>("company123")?
-        .with::<EntityRoot>("root")?
+        .with::<EntityRoot>("root_01h455vb4pex5vsknk084sn02q")?
         .with::<Part>("departmentA")?
         .with::<Part>("team1")?
         .build();
@@ -18,17 +18,40 @@ fn test() -> anyhow::Result<()> {
     // Verify the constructed ERN (Entity Resource Name) matches the expected value
     assert!(
         ern.is_ok(),
-        "ern:acton-internal:hr:company123:root/departmentA/team1"
+        "ern:acton-internal:hr:company123:root_01h455vb4pex5vsknk084sn02q/departmentA/team1"
     );
     let ern = ern?;
     assert_eq!(ern.domain().to_string(), "acton-internal");
     assert_eq!(ern.category().to_string(), "hr");
     assert_eq!(ern.account().to_string(), "company123");
     assert_eq!(ern.parts().to_string(), "departmentA/team1");
-    assert!(ern.root().to_string().starts_with("root_"));
+    assert_eq!(ern.root().as_str(), "root_01h455vb4pex5vsknk084sn02q");
     Ok(())
 }
-//
+
+#[cfg(not(feature = "std"))]
+#[test]
+fn bare_names_require_a_source_of_time_and_entropy() -> Result<(), ErnError> {
+    let builder = ErnBuilder::new()
+        .with::<Domain>("acton")?
+        .with::<Category>("service")?
+        .with::<Account>("tenant")?;
+    assert!(matches!(
+        builder.with::<EntityRoot>("worker"),
+        Err(ErnError::IdGenerationFailure(_))
+    ));
+    let parent = Ern::with_root(POOL)?;
+    for result in [
+        Ern::with_root("worker"),
+        parent.with_new_root("worker"),
+        ErnParser::new("ern:acton:service:tenant:worker/inbox".into()).parse(),
+    ] {
+        assert!(matches!(result, Err(ErnError::IdGenerationFailure(_))));
+    }
+    Ok(())
+}
+
+#[cfg(feature = "std")]
 #[test]
 fn test_v7() -> anyhow::Result<()> {
     // Create an ERN (Entity Resource Name) using the ErnBuilder with specified components
@@ -64,7 +87,7 @@ fn test_v5() -> anyhow::Result<()> {
         .with::<Domain>("acton-internal".to_string())?
         .with::<Category>("hr".to_string())?
         .with::<Account>("company123".to_string())?
-        .with::<EntityRoot>("same".to_string())?
+        .with::<SHA1Name>("same")?
         .with::<Part>("departmentA".to_string())?
         .with::<Part>("team1".to_string())?
         .build();
@@ -73,7 +96,7 @@ fn test_v5() -> anyhow::Result<()> {
         .with::<Domain>("acton-internal".to_string())?
         .with::<Category>("hr".to_string())?
         .with::<Account>("company123".to_string())?
-        .with::<EntityRoot>("same".to_string())?
+        .with::<SHA1Name>("same")?
         .with::<Part>("departmentA".to_string())?
         .with::<Part>("team1".to_string())?
         .build();
@@ -88,7 +111,7 @@ fn test_v5() -> anyhow::Result<()> {
     assert_eq!(left.category(), right.category());
     assert_eq!(left.account(), right.account());
     assert_eq!(left.parts(), right.parts());
-    // Don't compare roots as they'll have different IDs
+    assert_eq!(left.root(), right.root());
     Ok(())
 }
 
@@ -98,11 +121,11 @@ fn test_v5() -> anyhow::Result<()> {
 /// supervised child's identity from its parent.
 #[test]
 fn test_ern_round_trip_and_add() -> anyhow::Result<()> {
-    let parent = Ern::with_root("pool")?;
+    let parent = Ern::with_root(POOL)?;
     let reparsed = ErnParser::new(parent.to_string()).parse()?;
     assert_eq!(parent, reparsed, "parser should round-trip Display output");
 
-    let child = (parent.clone() + Ern::with_root("worker")?)?;
+    let child = (parent.clone() + Ern::with_root(WORKER)?)?;
     assert!(
         child.to_string().contains("worker"),
         "child should carry its own name"
@@ -114,9 +137,9 @@ fn test_ern_round_trip_and_add() -> anyhow::Result<()> {
 /// is recognizably descended from it rather than from a corrupted copy.
 #[test]
 fn test_derived_child_keeps_parent_identity() -> anyhow::Result<()> {
-    let parent = Ern::with_root("pool")?;
+    let parent = Ern::with_root(POOL)?;
     let parent_id = ErnParser::new(parent.to_string()).parse()?;
-    let child = (parent_id + Ern::with_root("worker")?)?;
+    let child = (parent_id + Ern::with_root(WORKER)?)?;
 
     assert_eq!(child.root(), parent.root());
     assert!(child.is_child_of(&parent));
@@ -126,6 +149,7 @@ fn test_derived_child_keeps_parent_identity() -> anyhow::Result<()> {
 
 /// The name accessor is what makes a supervision-style child identity deterministic:
 /// derive from the parent's ERN plus the child's *name*, never the child's minted root.
+#[cfg(feature = "std")]
 #[test]
 fn test_deterministic_child_by_name() -> anyhow::Result<()> {
     let parent = Ern::with_root("pool")?;
@@ -149,6 +173,7 @@ fn test_deterministic_child_by_name() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn test_name_is_empty_for_default_root() {
     assert_eq!(Ern::default().name(), "");
@@ -156,7 +181,7 @@ fn test_name_is_empty_for_default_root() {
 
 #[test]
 fn test_add_part_with_limit_allows_deep_hierarchies() -> anyhow::Result<()> {
-    let mut ern = Ern::with_root("supervisor")?;
+    let mut ern = Ern::with_root(POOL)?;
 
     // The default bound stops at DEFAULT_MAX_PARTS
     for i in 0..DEFAULT_MAX_PARTS {
@@ -177,7 +202,7 @@ fn test_add_part_with_limit_allows_deep_hierarchies() -> anyhow::Result<()> {
 
 #[test]
 fn test_add_part_with_limit_still_bounds() -> anyhow::Result<()> {
-    let ern = Ern::with_root("supervisor")?.add_part("a")?;
+    let ern = Ern::with_root(POOL)?.add_part("a")?;
 
     let err = ern.add_part_with_limit("b", 1).unwrap_err();
     assert!(err.to_string().contains("cannot exceed maximum of 1 parts"));
@@ -187,8 +212,10 @@ fn test_add_part_with_limit_still_bounds() -> anyhow::Result<()> {
 #[test]
 fn test_parser() -> anyhow::Result<()> {
     // Create an ErnParser with a specific ERN (Entity Resource Name) string
-    let parser: ErnParser =
-        ErnParser::new("ern:acton-internal:hr:company123:root/departmentA/team1".to_string());
+    let parser: ErnParser = ErnParser::new(
+        "ern:acton-internal:hr:company123:root_01h455vb4pex5vsknk084sn02q/departmentA/team1"
+            .to_string(),
+    );
 
     // Parse the ERN (Entity Resource Name) string into its components
     let result = parser.parse();

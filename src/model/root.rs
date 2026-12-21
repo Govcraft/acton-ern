@@ -11,38 +11,14 @@ use crate::errors::ErnError;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Interprets `value` as a root identifier.
-///
-/// A value that is already a fully-formed `MagicTypeId` (such as the
-/// `pool_01kytrwjv4eb1rt080sp4txr5t` found in an ERN's `Display` output) is preserved
-/// verbatim. Anything else is treated as a bare name and receives a freshly minted,
-/// time-ordered v7 suffix.
-///
-/// Preserving formed identifiers is what makes parsing idempotent: without it, every
-/// parse folds the previous suffix into the prefix and mints another one, so repeated
-/// parse cycles accumulate garbage and an ERN never round-trips through its own
-/// `Display` output.
-fn preserve_or_mint(value: &str) -> MagicTypeId {
-    value
-        .parse::<MagicTypeId>()
-        .unwrap_or_else(|_| value.create_type_id::<V7>())
-}
-
 /// Represents the root component in an Entity Resource Name (ERN).
 ///
-/// The root component is a unique identifier for the base resource in the ERN hierarchy.
-/// It uses the `mti` crate's `MagicTypeId` with UUID v7 algorithm to generate
-/// time-ordered, unique identifiers that enable k-sortability.
-///
-/// When using `EntityRoot`, each call to create a new root from a bare *name* will
-/// generate a different ID, as it incorporates the current timestamp. This makes
-/// `EntityRoot` suitable for resources that should be ordered by creation time.
-/// A value that is already a fully-formed identifier (for example one taken from an
-/// existing ERN) is preserved as-is rather than reissued, so ERNs round-trip through
-/// parsing and serialization unchanged.
-///
-/// For content-addressable, deterministic IDs, use `SHA1Name` instead.
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, Default, PartialOrd)]
+/// A complete TypeID is always preserved, including when parsing or deserializing
+/// an ERN. With the default `std` feature, a bare name gets a fresh UUIDv7 suffix.
+/// Without `std`, supply a complete ID or use [`EntityRoot::new_v7`] with your
+/// own clock and entropy. For deterministic roots, use [`crate::SHA1Name`].
+#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd)]
+#[cfg_attr(feature = "std", derive(Default))]
 pub struct EntityRoot {
     /// The unique identifier for this root entity, generated using the `mti` crate's
     /// `MagicTypeId` type.
@@ -149,7 +125,7 @@ impl EntityRoot {
     /// ```
     ///
     /// Returns an empty string for a root that carries no prefix, such as one built from a
-    /// bare suffix or [`EntityRoot::default`].
+    /// bare suffix or the default root available with `std`.
     ///
     /// # Example
     ///
@@ -169,27 +145,13 @@ impl EntityRoot {
 
     /// Creates a new `EntityRoot` with the given value.
     ///
-    /// When `value` is a bare name, this method generates a time-ordered, unique identifier
-    /// using the UUID v7 algorithm. Each call with the same name will generate a different ID,
-    /// as it incorporates the current timestamp. This makes `EntityRoot` suitable for
-    /// resources that should be ordered by creation time.
+    /// A complete TypeID is preserved. A bare name requests automatic UUIDv7
+    /// generation, which requires the `std` feature.
     ///
-    /// When `value` is already a fully-formed identifier, it is preserved verbatim so that
-    /// existing roots survive a parse or deserialization round trip.
+    /// # Errors
     ///
-    /// # Arguments
-    ///
-    /// * `value` - The string value to use as the base for the entity root ID
-    ///
-    /// # Validation Rules
-    ///
-    /// * Value cannot be empty
-    /// * Value must be between 1 and 255 characters
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(EntityRoot)` - If validation passes
-    /// * `Err(ErnError)` - If validation fails
+    /// Empty strings and values longer than 255 bytes are invalid. Without
+    /// `std`, a bare name returns [`ErnError::IdGenerationFailure`].
     ///
     /// # Example
     ///
@@ -208,28 +170,7 @@ impl EntityRoot {
     /// # }
     /// ```
     pub fn new(value: String) -> Result<Self, ErnError> {
-        // Check if empty
-        if value.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "EntityRoot",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if value.len() > 255 {
-            return Err(ErnError::ParseFailure(
-                "EntityRoot",
-                format!(
-                    "length exceeds maximum of 255 characters (got {})",
-                    value.len()
-                ),
-            ));
-        }
-
-        Ok(EntityRoot {
-            name: preserve_or_mint(&value),
-        })
+        value.parse()
     }
 }
 
@@ -244,21 +185,7 @@ impl fmt::Display for EntityRoot {
 impl core::str::FromStr for EntityRoot {
     type Err = ErnError;
 
-    /// Creates an `EntityRoot` from a string.
-    ///
-    /// A bare name receives a freshly minted, time-ordered v7 identifier, so each call with
-    /// the same name yields a different ID. A string that is already a fully-formed
-    /// identifier is preserved verbatim, which is what allows `ErnParser` to round-trip an
-    /// ERN's own `Display` output.
-    ///
-    /// # Arguments
-    ///
-    /// * `s` - The string value to use as the base for the entity root ID
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(EntityRoot)` - If validation passes
-    /// * `Err(ErnError)` - If validation fails
+    /// Accepts the same inputs as [`EntityRoot::new`].
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         // Check if empty
         if s.is_empty() {
@@ -276,9 +203,20 @@ impl core::str::FromStr for EntityRoot {
             ));
         }
 
-        Ok(EntityRoot {
-            name: preserve_or_mint(s),
-        })
+        if let Ok(name) = s.parse::<MagicTypeId>() {
+            return Ok(Self::from(name));
+        }
+
+        #[cfg(feature = "std")]
+        {
+            Ok(Self::from(s.create_type_id::<V7>()))
+        }
+        #[cfg(not(feature = "std"))]
+        {
+            Err(ErnError::IdGenerationFailure(
+                "automatic UUIDv7 generation requires std. Supply a complete TypeID or use EntityRoot::new_v7".into(),
+            ))
+        }
     }
 }
 
@@ -342,11 +280,12 @@ mod tests {
 
     #[test]
     fn test_entity_root_creation() -> anyhow::Result<()> {
-        let root = EntityRoot::new("test-entity".to_string())?;
+        let root = EntityRoot::new("test_01h455vb4pex5vsknk084sn02q".to_string())?;
         assert!(!root.to_string().is_empty());
         Ok(())
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn test_entity_root_uniqueness() -> anyhow::Result<()> {
         // EntityRoot should generate different IDs for the same input (non-deterministic)
@@ -360,7 +299,7 @@ mod tests {
 
     #[test]
     fn test_entity_root_from_str() -> anyhow::Result<()> {
-        let root = EntityRoot::from_str("test-entity")?;
+        let root = EntityRoot::from_str("01h455vb4pex5vsknk084sn02q")?;
         assert!(!root.to_string().is_empty());
         Ok(())
     }
@@ -396,7 +335,7 @@ mod tests {
     fn test_entity_root_preserves_formed_identifier() -> anyhow::Result<()> {
         // Re-reading a root's own string representation must reproduce it exactly,
         // rather than folding the suffix into the prefix and minting a new one.
-        let root = EntityRoot::new("pool".to_string())?;
+        let root = EntityRoot::new_v7("pool", 42, &[0; 10])?;
         let reread = EntityRoot::from_str(root.as_str())?;
 
         assert_eq!(root, reread);
@@ -407,7 +346,7 @@ mod tests {
     #[test]
     fn test_entity_root_parsing_is_idempotent() -> anyhow::Result<()> {
         // Repeated round trips must converge, not accumulate prefix garbage.
-        let mut root = EntityRoot::new("pool".to_string())?;
+        let mut root = EntityRoot::new_v7("pool", 42, &[0; 10])?;
         let expected = root.to_string();
 
         for _ in 0..5 {
@@ -417,6 +356,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn test_entity_root_bare_name_still_mints() -> anyhow::Result<()> {
         // A name that merely contains an underscore is not a formed identifier.

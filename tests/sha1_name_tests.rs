@@ -72,6 +72,7 @@ fn test_sha1name_root_survives_parsing() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn test_entityroot_root_is_not_deterministic_through_builder() -> anyhow::Result<()> {
     // The counterpart to the SHA1Name case: EntityRoot stays time-ordered and unique.
@@ -101,6 +102,7 @@ fn test_sha1name_creation() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn test_sha1name_vs_entityroot() -> anyhow::Result<()> {
     // Create a SHA1Name

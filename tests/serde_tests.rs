@@ -67,7 +67,7 @@ mod serde_tests {
 
     #[test]
     fn test_entity_root_serialization() {
-        let root = EntityRoot::new("test-root".to_string()).unwrap();
+        let root = EntityRoot::new_v7("test_root", 42, &[0; 10]).unwrap();
 
         // Test JSON serialization
         let json = serde_json::to_string(&root).unwrap();
@@ -78,6 +78,13 @@ mod serde_tests {
         let yaml = serde_yaml::to_string(&root).unwrap();
         let deserialized: EntityRoot = serde_yaml::from_str(&yaml).unwrap();
         assert_eq!(root, deserialized);
+    }
+
+    #[cfg(not(feature = "std"))]
+    #[test]
+    fn deserializing_a_bare_root_does_not_invent_an_id() {
+        let error = serde_json::from_str::<EntityRoot>(r#""worker""#).unwrap_err();
+        assert!(error.to_string().contains("requires std"));
     }
 
     #[test]
@@ -145,7 +152,7 @@ mod serde_tests {
             Domain::new("test-domain").unwrap(),
             Category::new("test-category").unwrap(),
             Account::new("test-account").unwrap(),
-            EntityRoot::new("test-root".to_string()).unwrap(),
+            EntityRoot::new_v7("test_root", 42, &[0; 10]).unwrap(),
             Parts::new(vec![
                 Part::new("part1").unwrap(),
                 Part::new("part2").unwrap(),
@@ -173,7 +180,7 @@ mod serde_tests {
             Domain::new("test-domain").unwrap(),
             Category::new("test-category").unwrap(),
             Account::new("test-account").unwrap(),
-            EntityRoot::new("test-root".to_string()).unwrap(),
+            EntityRoot::new_v7("test_root", 42, &[0; 10]).unwrap(),
             Parts::new(vec![
                 Part::new("part1").unwrap(),
                 Part::new("part2").unwrap(),
@@ -200,7 +207,7 @@ mod serde_tests {
             Domain::new("test-domain").unwrap(),
             Category::new("test-category").unwrap(),
             Account::new("test-account").unwrap(),
-            EntityRoot::new("test-root".to_string()).unwrap(),
+            EntityRoot::new_v7("test_root", 42, &[0; 10]).unwrap(),
             Parts::new(vec![
                 Part::new("part1").unwrap(),
                 Part::new("part2").unwrap(),
@@ -228,7 +235,7 @@ mod serde_tests {
             Domain::new("test-domain").unwrap(),
             Category::new("test-category").unwrap(),
             Account::new("test-account").unwrap(),
-            EntityRoot::new("test-root".to_string()).unwrap(),
+            EntityRoot::new_v7("test_root", 42, &[0; 10]).unwrap(),
             Parts::new(vec![
                 Part::new("part1").unwrap(),
                 Part::new("part2").unwrap(),
