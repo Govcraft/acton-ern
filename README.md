@@ -2,182 +2,161 @@
 
 [![Crates.io](https://img.shields.io/crates/v/acton-ern.svg)](https://crates.io/crates/acton-ern)
 [![Documentation](https://docs.rs/acton-ern/badge.svg)](https://docs.rs/acton-ern)
-[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](README.md#license)
-[![Rust](https://img.shields.io/badge/rust-1.70%2B-orange.svg)](https://www.rust-lang.org/)
+[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](#license)
+[![Rust](https://img.shields.io/badge/rust-1.87%2B-orange.svg)](https://www.rust-lang.org/)
 
-## Standardized Resource Management in Distributed Systems
+Acton ERN gives a resource a typed identifier that you can store, parse and extend
+with a path. Each name includes a domain, category, account and root TypeID.
+The optional path identifies a resource beneath that root.
 
-Acton ERN provides a standardized approach for uniquely identifying and managing resources across services, partitions, and hierarchies in distributed systems.
+```text
+ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings
+```
 
-**Implement a consistent, type-safe resource naming scheme that scales with your system.**
+## Build and parse a resource name
 
-## Why Acton ERN?
-
-### 🔍 Problem: Resource Identification Inconsistency
-
-In distributed systems, resources are scattered across multiple services, databases, and storage systems. Without a consistent naming scheme:
-
-- Resources lack consistent location and reference methods
-- Relationships between resources require additional tracking mechanisms
-- Sorting and querying resources efficiently requires custom solutions
-- Type safety is compromised, leading to runtime errors
-
-### ✅ Solution: Structured, Type-Safe Resource Names
-
-Acton ERN addresses these issues by providing:
-
-- **Consistent Structure**: Every resource follows the same naming pattern, making them predictable and systematic
-- **Hierarchical Organization**: Resources can be organized in parent-child relationships, reflecting their logical structure
-- **Time-Ordered Sorting**: When using time-based ID types, resources can be efficiently sorted and queried by creation time
-- **Content-Based Addressing**: When using hash-based ID types, resources with identical content can be deterministically identified
-- **Type Safety**: The builder pattern ensures ERNs are constructed correctly at compile time
-
-## Real-World Benefits
-
-### For Microservice Architectures
-
-- **Service Discovery**: Locate resources across different services using a consistent addressing scheme
-- **Cross-Service References**: Maintain references between resources in different services without ambiguity
-- **Versioning Support**: Track resource versions and changes over time with time-ordered IDs
-
-### For Data-Intensive Applications
-
-- **Efficient Querying**: K-sortable IDs enable range queries and time-based filtering
-- **Data Lineage**: Track relationships between derived data and source data
-- **Deduplication**: Content-addressable IDs help identify duplicate resources
-
-### For Cloud-Native Applications
-
-- **Multi-Tenant Support**: The account component clearly separates resources by tenant
-- **Resource Categorization**: Organize resources by domain and category for structured management
-- **Hierarchical Structure**: Model complex resource relationships with defined patterns
-
-## Quick Start
-
-Add Acton ERN to your project:
+Acton ERN 4 requires Rust 1.87 or later. The default build uses `std`.
 
 ```toml
 [dependencies]
-acton-ern = "3.1.0"
+acton-ern = "4"
 ```
 
-### Creating an ERN
+Start with an existing profile ID. Adding a path leaves the original ERN intact.
 
 ```rust
 use acton_ern::prelude::*;
 
-// Create a time-ordered, sortable ERN
-let ern = ErnBuilder::new()
-    .with::<Domain>("my-app")?
-    .with::<Category>("users")?
-    .with::<Account>("tenant123")?
-    .with::<EntityRoot>("profile")?
-    .with::<Part>("settings")?
-    .build()?;
+fn main() -> Result<(), ErnError> {
+    let profile = ErnBuilder::new()
+        .with::<Domain>("my-app")?
+        .with::<Category>("users")?
+        .with::<Account>("tenant123")?
+        .with::<EntityRoot>("profile_01h455vb4pex5vsknk084sn02q")?
+        .build()?;
 
-// The resulting ERN will look like:
-// ern:my-app:users:tenant123:profile_01h9xz7n2e5p6q8r3t1u2v3w4x/settings
+    let settings = profile.add_part("settings")?;
+    assert!(settings.is_child_of(&profile));
+    assert_eq!(settings.parent(), Some(profile));
+
+    let text = "ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings";
+    let parsed: Ern = text.parse()?;
+    assert_eq!(parsed, settings);
+    assert_eq!(parsed.account().as_str(), "tenant123");
+    assert_eq!(parsed.name(), "profile");
+    assert_eq!(parsed.to_string(), text);
+    Ok(())
+}
 ```
 
-### Parsing an ERN
+`add_part` allows up to ten path segments. Use `add_part_with_limit` to choose
+a different maximum. Parsing accepts paths of any depth.
+
+## Choose a root
+
+| Goal | What to pass to the builder | Requires `std` |
+| --- | --- | --- |
+| Keep an existing ID | `.with::<EntityRoot>(stored_id)?` with the complete TypeID | No |
+| Generate a fresh, time-ordered UUIDv7 | `.with::<EntityRoot>("profile")?` | Yes |
+| Use your own clock and entropy | `.with::<EntityRoot>(root.as_str())?` after `EntityRoot::new_v7` | No |
+| Derive a repeatable UUIDv5 from a name | `.with::<SHA1Name>("report-1")?` | No |
+
+Store `ern.root().as_str()` to keep the complete TypeID or `ern.to_string()` to
+keep the full ERN. `ern.name()` returns only the prefix, which can be empty.
+Both root types preserve a complete TypeID when given one.
+
+## Use without the standard library
+
+Disable the default features for `no_std`. The application must provide an
+allocator because ERNs own strings and path segments.
+
+```toml
+[dependencies]
+acton-ern = { version = "4", default-features = false }
+```
+
+A bare name passed to `EntityRoot` requests automatic UUIDv7 generation.
+Without `std`, this returns `ErnError::IdGenerationFailure`. To create a fresh
+root on a device, supply Unix time in milliseconds and ten bytes of fresh
+entropy or sequence data. The caller controls ordering within a millisecond.
 
 ```rust
 use acton_ern::prelude::*;
 
-// Parse an ERN from a string
-let ern_str = "ern:my-app:users:tenant123:profile_01h9xz7n2e5p6q8r3t1u2v3w4x/settings";
-let parsed_ern = ErnParser::new(ern_str.to_string()).parse()?;
-
-// Access components
-println!("Domain: {}", parsed_ern.domain);
-println!("Category: {}", parsed_ern.category);
-println!("Account: {}", parsed_ern.account);
-println!("Root: {}", parsed_ern.root);
-println!("Parts: {}", parsed_ern.parts);
+fn main() -> Result<(), ErnError> {
+    // Fixed inputs for this example. Use fresh values on the device.
+    let root = EntityRoot::new_v7("sensor", 1_645_557_742_000, &[0x42; 10])?;
+    let sensor = Ern::new(
+        Domain::new("factory")?,
+        Category::new("telemetry")?,
+        Account::new("plant-1")?,
+        root,
+        Parts::default(),
+    );
+    assert_eq!(sensor.name(), "sensor");
+    Ok(())
+}
 ```
 
-## Choose the Right ID Type for Your Needs
+Clones share their data through `Arc` on targets with pointer-width atomics.
+Other targets use `Rc`, so `Ern` is neither `Send` nor `Sync` there.
 
-Acton ERN supports different ID types for different use cases:
+## Enable Serde
 
-- **UnixTime (Default)**: Time-ordered IDs with millisecond precision for chronological sorting
-- **Timestamp**: Time-ordered IDs with microsecond precision for higher resolution timing needs
-- **SHA1Name**: Content-addressable IDs that are deterministic based on input, suitable for content-based resources
+The optional `serde` feature works in both modes. It represents an ERN as a
+struct with `domain`, `category`, `account`, `root` and `parts` fields.
+Deserialization validates each component.
 
-```rust
-// Time-ordered ID (sortable by creation time)
-let time_ern: Ern = ErnBuilder::new()
-    .with::<Domain>("my-app")?
-    .with::<Category>("events")?
-    .with::<Account>("tenant123")?
-    .with::<EntityRoot>("log")?
-    .build()?;
-
-// Content-addressable ID (same content = same ID)
-let content_ern: Ern = ErnBuilder::new()
-    .with::<Domain>("my-app")?
-    .with::<Category>("documents")?
-    .with::<Account>("tenant123")?
-    .with::<SHA1Name>("report-2023-q4")?
-    .build()?;
-```
-
-## Optional Features
-
-Acton ERN includes optional features:
+For `no_std`, use the following dependency and a format that supports `alloc`
+without `std`. For the default build, omit `default-features = false`.
 
 ```toml
 [dependencies]
-acton-ern = { version = "3.1.0", features = ["serde"] }
+acton-ern = { version = "4", default-features = false, features = ["serde"] }
 ```
 
-- **serde**: Add serialization/deserialization support for JSON, YAML, and more
-- **std**: Enabled by default, can be disabled for no_std environments
+## Upgrade from 3.x
 
-## Working with ERNs
-
-### Hierarchical Relationships
+**Keep stored IDs when migrating.** Version 3 hashed an empty name when
+creating a UUIDv5. Version 4 hashes the full UTF-8 name in the DNS namespace.
+Names such as `report-1` and `report-2` now have distinct IDs even though they
+share a prefix. Recomputing an ID from a bare name changes it.
 
 ```rust
-// Check if one ERN is a child of another
-if child_ern.is_child_of(&parent_ern) {
-    println!("Child resource found.");
-}
+use acton_ern::prelude::*;
 
-// Get the parent of an ERN
-if let Some(parent) = child_ern.parent() {
-    println!("Parent: {}", parent);
+fn main() -> Result<(), ErnError> {
+    let stored = "report_2eqm10h0s8bnmrrh7ca29sr2b7";
+    assert_eq!(stored.parse::<SHA1Name>()?.as_str(), stored);
+
+    let first: SHA1Name = "report-1".parse()?;
+    let second: SHA1Name = "report-2".parse()?;
+    assert_ne!(first, second);
+    assert_ne!(first.as_str(), stored);
+    Ok(())
 }
 ```
 
-### Combining ERNs
+If you use `mti` types directly with Acton ERN, update to `mti` 2. The
+[4.0.0 changelog](CHANGELOG.md) covers the new default root,
+`std`-only constructors, stricter deserialization and ordering changes.
 
-```rust
-// Combine two ERNs (appends the parts)
-let combined_ern = base_ern + extension_ern;
-```
-
-## Development Status
-
-**Acton ERN 1.0.0 Release**
-
-The 1.0.0 release includes all core functionality, comprehensive testing, and production-ready features. See the [CHANGELOG.md](CHANGELOG.md) for details on what's included in this release.
+See the [API documentation](https://docs.rs/acton-ern) for the full interface
+and the [contributing guide](CONTRIBUTING.md) to run the test suite.
 
 ## License
 
-This project is licensed under either of:
-
-* Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-* MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
-
-at your option.
+Choose either the [Apache License, Version 2.0](LICENSE-APACHE) or the
+[MIT license](LICENSE-MIT).
 
 ## Acknowledgments
 
-- The Acton Framework team for their contributions
-- All contributors who have provided input to this project
+Thank you to the Acton Framework team and everyone who has contributed to this project.
+
 ## Sponsor
 
-Govcraft is a one-person shop—no corporate backing, no investors, just me building useful tools. If this project helps you, [sponsoring](https://github.com/sponsors/Govcraft) keeps the work going.
+Govcraft is a one-person shop. I build these tools without corporate backing or
+investors. If this project helps you, [sponsoring](https://github.com/sponsors/Govcraft)
+keeps the work going.
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-%E2%9D%A4-%23db61a2?logo=GitHub)](https://github.com/sponsors/Govcraft)
