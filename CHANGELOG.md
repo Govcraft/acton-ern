@@ -11,9 +11,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `SHA1Name` now derives UUIDv5 from the full UTF-8 input in the DNS namespace.
   Earlier versions hashed an empty name, so `report-1` and `report-2` produced
-  the same identifier. Recomputing a root from its original content changes
-  the ID. Pass the complete stored TypeID or parse the stored ERN to preserve
-  existing identities.
+  the same identifier. To keep existing identities, load the complete stored
+  TypeID or parse the stored ERN. Recomputing a root from a bare name changes
+  the ID. Update any stored references together if you choose to regenerate IDs.
+- The library requires Rust 1.87 and uses `mti` 2. Update direct dependencies
+  on `mti` if you use its `MagicTypeId` or `MagicTypeIdError` types with Acton ERN.
+  The default root is now a valid UUIDv7 TypeID without a prefix. Its name is
+  empty, and its full identifier survives parsing and composition.
+- Disabling default features now disables `std`. Automatic UUIDv7 generation
+  from a bare name requires `std`. So do `Default` for `Ern`, `EntityRoot` and
+  `SHA1Name`, and the `Ern::with_domain`, `Ern::with_category` and
+  `Ern::with_account` constructors.
+
+### Added
+
+- `no_std` support with `alloc`, including optional `serde`. Clones share data
+  through `Arc` on targets with pointer-width atomics and `Rc` elsewhere.
+  On `Rc` targets, `Ern` is neither `Send` nor `Sync`.
+- `EntityRoot::new_v7` accepts a TypeID prefix, Unix milliseconds and ten bytes
+  of caller-supplied entropy or sequence data in both feature modes.
+- `Ern` implements `FromStr`. Use `text.parse::<Ern>()` to parse a borrowed string.
+- Property and mutation tests cover root generation, hierarchy, parsing and
+  validation. CI checks two bare-metal targets and the minimum Rust version.
+
+### Fixed
+
+- Ordered collections keep distinct ERNs that share a root. Ordering now uses
+  domain, category, account and path to break ties, consistent with equality.
+- Serde deserialization applies constructor validation. Invalid data that
+  previously bypassed validation, such as an empty domain or a path segment
+  containing `/`, now returns an error.
+
+### Changed
+
+- Parsing, building and formatting ERNs allocate fewer temporary strings.
+- Matching version tags now publish through crates.io Trusted Publishing
+  after the package dry run and CI pass.
 
 ## [1.0.0]
 
