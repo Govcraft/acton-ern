@@ -1,167 +1,125 @@
 # Contributing to Acton ERN
 
-Thank you for your interest in contributing to Acton ERN! This document provides guidelines and instructions for contributing to the project.
+Fork [Govcraft/acton-ern](https://github.com/Govcraft/acton-ern), clone your fork
+and create a branch from `main`. Run the commands below from the repository root.
 
-## Table of Contents
+## Set up a development environment
 
-- [Development Setup](#development-setup)
-- [Coding Standards](#coding-standards)
-- [Pull Request Process](#pull-request-process)
-- [Testing Requirements](#testing-requirements)
-- [Documentation](#documentation)
-- [Release Process](#release-process)
+Use the current stable Rust toolchain for development. The library supports
+Rust 1.87. The locked version of `proptest` requires Rust 1.88 or later.
 
-## Development Setup
+```bash
+rustup component add clippy rustfmt
+rustup target add thumbv6m-none-eabi thumbv7em-none-eabi
+cargo install --locked cargo-nextest
+cargo install --locked --version 27.1.0 cargo-mutants
+cargo check --locked --all-features
+```
 
-### Prerequisites
+Use `cargo add` and `cargo remove` to change dependencies. Keep library
+dependencies compatible with `no_std` and `alloc`. Enable any dependency's
+`std` support through this crate's `std` feature.
 
-- Rust (stable, minimum 1.70.0)
-- Cargo (comes with Rust)
-- Git
+## Test a change
 
-### Getting Started
+[CI](.github/workflows/ci.yml) checks all four combinations of `std` and
+`serde`. Nextest runs unit, integration and property tests. Cargo runs doctests
+separately.
 
-1. Fork the repository on GitHub
-2. Clone your fork locally:
-   ```bash
-   git clone https://github.com/your-username/acton-ern.git
-   cd acton-ern
-   ```
+```bash
+cargo fmt --all -- --check
 
-3. Add the upstream repository as a remote:
-   ```bash
-   git remote add upstream https://github.com/govcraft/acton-ern.git
-   ```
+check_ern_features() {
+    cargo clippy --locked --all-targets "$@" -- -D warnings &&
+    cargo nextest run --locked "$@" &&
+    cargo test --locked --doc "$@"
+}
 
-4. Create a new branch for your changes:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
+check_ern_features
+check_ern_features --all-features
+check_ern_features --no-default-features
+check_ern_features --no-default-features --features serde
+```
 
-5. Install development dependencies:
-   ```bash
-   cargo build
-   ```
+Place unit tests alongside the code they exercise and integration tests in
+`tests/`. Cover invalid inputs and boundary values. Aim for at least 80% test
+coverage and benchmark performance-sensitive changes. Add properties to
+[`tests/properties.rs`](tests/properties.rs) for invariants such as round trips,
+deterministic IDs and parent-child relationships. To exercise more generated
+inputs locally, increase the case count.
 
-### Building and Testing
+```bash
+PROPTEST_CASES=1024 cargo nextest run --locked --all-features --test properties
+```
 
-- Build the project:
-  ```bash
-  cargo build
-  ```
+### Check mutation coverage
 
-- Run tests:
-  ```bash
-  cargo test
-  ```
+```bash
+cargo mutants --all-features --jobs 2
+```
 
-- Run benchmarks:
-  ```bash
-  cargo bench
-  ```
+[The mutation configuration](.cargo/mutants.toml) enables `serde`, uses
+nextest and writes results to `target/mutants.out/`. For each mutation in
+`missed.txt`, check what behavior changed and add a test that detects it.
 
-- Check code formatting:
-  ```bash
-  cargo fmt --check
-  ```
+Cargo Mutants generates mutations before Cargo evaluates feature flags.
+A separate `--no-default-features` run can report misses in disabled methods
+such as `Ern::with_domain`, `Ern::with_category` and `Ern::with_account`.
+Check those entries against `caught.txt` from the all-features run.
 
-- Run linting:
-  ```bash
-  cargo clippy -- -D warnings
-  ```
+### Check portability
 
-## Coding Standards
+Host tests use the standard library. Check the library on bare-metal targets
+both with and without pointer-width atomics to catch accidental dependencies
+on `std` or `Arc`.
 
-### Code Style
+```bash
+for target in thumbv6m-none-eabi thumbv7em-none-eabi; do
+    cargo check --locked --lib --target "$target" --no-default-features
+    cargo check --locked --lib --target "$target" --no-default-features --features serde
+done
 
-- Follow the Rust standard style guide.
-- Use `cargo fmt` to format your code before submitting.
-- Use `cargo clippy` to catch common mistakes and improve your code.
+rustup toolchain install 1.87.0 --profile minimal
+cargo +1.87.0 check --locked --lib --all-features
+cargo +1.87.0 check --locked --lib --no-default-features --features serde
+```
 
-### Commit Messages
+### Check documentation
 
-- Use clear, descriptive commit messages.
-- Follow the conventional commits format:
-  - `feat:` for new features
-  - `fix:` for bug fixes
-  - `docs:` for documentation changes
-  - `style:` for formatting changes
-  - `refactor:` for code refactoring
-  - `test:` for adding or modifying tests
-  - `chore:` for maintenance tasks
+Document public APIs with runnable examples and note any feature requirements.
+Update the [README](README.md) and [changelog](CHANGELOG.md) for user-visible
+changes. Explain how to migrate existing identifiers when behavior changes.
 
-### Documentation
+```bash
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --no-default-features --features serde
+```
 
-- Document all public APIs.
-- Include examples in documentation when appropriate.
-- Update the README.md if necessary.
-- Add entries to CHANGELOG.md for notable changes.
+## Open a pull request
 
-## Pull Request Process
+Sign each commit with `git commit -S` and use [Conventional Commits](https://www.conventionalcommits.org/).
+Keep the pull request focused on one change and target `main`. Describe the
+behavior, link related issues and list the checks you ran. Fix any Clippy
+warnings and address review feedback before merging.
 
-1. **Before submitting a PR**:
-   - Ensure your code builds without errors.
-   - Run all tests and make sure they pass.
-   - Update documentation if needed.
-   - Add tests for new functionality.
+## Release process for maintainers
 
-2. **Creating a PR**:
-   - Submit your PR against the `main` branch.
-   - Fill out the PR template completely.
-   - Reference any related issues.
-   - Provide a clear description of the changes.
+1. Update the version in `Cargo.toml` and `Cargo.lock`, date the changelog entry
+   and check the README examples. Commit the release changes.
+2. From the clean release commit, verify the package with
+   `cargo +stable publish --locked --registry crates-io --package acton-ern --dry-run`.
+3. When ready to publish, tag the release commit with `v` followed by the exact
+   package version, for example `v4.0.0`. Pushing that tag to
+   `Govcraft/acton-ern` starts [publish.yml](.github/workflows/publish.yml).
+4. Watch the workflow verify the tag, run the package dry run and complete CI.
+   The publish job then obtains a short-lived crates.io token and uploads the
+   package. Verify the published version on [crates.io](https://crates.io/crates/acton-ern).
 
-3. **PR Review Process**:
-   - Address review comments promptly.
-   - Keep the PR focused on a single issue or feature.
-   - Be open to feedback and suggestions.
-
-4. **After PR Approval**:
-   - Squash commits if requested.
-   - Ensure CI passes before merging.
-
-## Testing Requirements
-
-### Unit Tests
-
-- Write unit tests for all new functionality.
-- Aim for high test coverage (at least 80%).
-- Tests should be clear and focused on specific functionality.
-
-### Integration Tests
-
-- Add integration tests for features that interact with other components.
-- Test edge cases and error conditions.
-
-### Performance Tests
-
-- Add benchmarks for performance-critical code.
-- Ensure changes don't negatively impact performance.
-
-### Test Organization
-
-- Place unit tests in the same file as the code they test, using Rust's `#[cfg(test)]` module.
-- Place integration tests in the `tests/` directory.
-- Place benchmarks in the `benches/` directory.
-
-## Documentation
-
-- Document all public APIs using rustdoc.
-- Include examples in documentation.
-- Keep the README.md up to date.
-- Update CHANGELOG.md for each release.
-
-## Release Process
-
-1. Update version number in Cargo.toml.
-2. Update CHANGELOG.md with the new version and changes.
-3. Create a git tag for the new version.
-4. Push the tag to GitHub.
-5. Publish to crates.io:
-   ```bash
-   cargo publish
-   ```
+The crates.io Trusted Publisher uses the workflow filename `publish.yml`.
+Leave the environment name blank. Only the publish job requests
+`id-token: write`. No long-lived registry token is required.
 
 ## License
 
-By contributing to Acton ERN, you agree that your contributions will be licensed under the project's MIT OR Apache-2.0 license.
+By contributing, you agree to license your contributions under the project's
+[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE) terms.
