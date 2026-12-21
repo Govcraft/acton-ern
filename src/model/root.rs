@@ -50,6 +50,43 @@ pub struct EntityRoot {
 }
 
 impl EntityRoot {
+    /// Builds a UUIDv7 root from a TypeID prefix, Unix milliseconds and ten bytes
+    /// of entropy or sequence data. This works without `std`.
+    ///
+    /// The caller supplies fresh inputs and controls ordering within a millisecond.
+    /// The UUID version and variant replace the high four bits of byte 0 and the
+    /// high two bits of byte 2.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the timestamp exceeds 48 bits or the prefix is invalid.
+    /// A prefix must have 1 to 63 lowercase ASCII letters or internal underscores.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use acton_ern::prelude::*;
+    /// # fn main() -> Result<(), ErnError> {
+    /// // Fixed inputs for this example only.
+    /// let root = EntityRoot::new_v7("sensor", 1_645_557_742_000, &[0x42; 10])?;
+    /// let ern = Ern::new(Domain::default(), Category::default(), Account::default(),
+    ///                    root, Parts::default());
+    /// assert_eq!(ern.name(), "sensor");
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn new_v7(
+        prefix: &str,
+        unix_millis: u64,
+        random_bytes: &[u8; 10],
+    ) -> Result<Self, ErnError> {
+        let suffix = TypeIdSuffix::try_new_v7(unix_millis, random_bytes)
+            .map_err(|error| ErnError::IdGenerationFailure(error.to_string()))?;
+        Ok(Self::from(
+            prefix.try_create_type_id_with_suffix::<V7>(suffix)?,
+        ))
+    }
+
     /// Returns a reference to the underlying `MagicTypeId`.
     ///
     /// This is useful when you need to access the raw identifier for
@@ -272,6 +309,36 @@ impl<'de> Deserialize<'de> for EntityRoot {
 mod tests {
     use super::*;
     use core::str::FromStr;
+
+    #[test]
+    fn supplied_v7_inputs_determine_identity_and_order() -> Result<(), ErnError> {
+        let first = EntityRoot::new_v7("sensor", 41, &[0xff; 10])?;
+        let second = EntityRoot::new_v7("sensor", 42, &[0; 10])?;
+
+        assert_eq!(first.name_str(), "sensor");
+        assert_eq!(
+            first.name().suffix().to_uuid().get_version(),
+            Some(Version::SortRand)
+        );
+        assert_eq!(first, EntityRoot::new_v7("sensor", 41, &[0xff; 10])?);
+        assert_ne!(first, EntityRoot::new_v7("sensor", 41, &[0; 10])?);
+        assert!(first < second);
+        assert_eq!(first, first.as_str().parse()?);
+        Ok(())
+    }
+
+    #[test]
+    fn supplied_v7_inputs_are_validated() {
+        assert!(EntityRoot::new_v7("sensor", (1 << 48) - 1, &[0; 10]).is_ok());
+        assert!(matches!(
+            EntityRoot::new_v7("sensor", 1 << 48, &[0; 10]),
+            Err(ErnError::IdGenerationFailure(_))
+        ));
+        assert!(matches!(
+            EntityRoot::new_v7("bad prefix", 0, &[0; 10]),
+            Err(ErnError::EntityRootError(_))
+        ));
+    }
 
     #[test]
     fn test_entity_root_creation() -> anyhow::Result<()> {
