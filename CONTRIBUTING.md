@@ -10,7 +10,7 @@ Rust 1.87. The locked version of `proptest` requires Rust 1.88 or later.
 
 ```bash
 rustup component add clippy rustfmt
-rustup target add thumbv6m-none-eabi thumbv7em-none-eabi
+rustup target add thumbv6m-none-eabi thumbv7em-none-eabi wasm32-unknown-unknown
 cargo install --locked cargo-nextest
 cargo install --locked --version 27.1.0 cargo-mutants
 cargo check --locked --all-features
@@ -83,7 +83,8 @@ The supplemental run excludes `Ern::with_domain`, `Ern::with_category` and
 Host tests use the standard library. The bare-metal checks cover targets
 with and without pointer-width atomics. CI also links a program that uses
 `ErnRef` without a global allocator, so a hidden heap dependency will fail
-at link time.
+at link time. The WebAssembly check uses Node.js to run the same program
+and verify that it imports nothing from the host.
 
 ```bash
 for target in thumbv6m-none-eabi thumbv7em-none-eabi; do
@@ -94,6 +95,9 @@ for target in thumbv6m-none-eabi thumbv7em-none-eabi; do
     cargo rustc --manifest-path tests/no-alloc/Cargo.toml --locked --release \
         --target "$target" -- -C link-arg=--entry=check_ern -C link-arg=--fatal-warnings
 done
+
+cargo build --manifest-path tests/no-alloc/Cargo.toml --locked --release --target wasm32-unknown-unknown
+node tests/no-alloc/check.mjs
 
 rustup toolchain install 1.87.0 --profile minimal
 cargo +1.87.0 check --locked --lib --all-features
