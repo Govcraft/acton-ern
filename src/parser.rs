@@ -1,4 +1,6 @@
-use std::str::FromStr;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::str::FromStr;
 
 use crate::EntityRoot;
 use crate::errors::ErnError;

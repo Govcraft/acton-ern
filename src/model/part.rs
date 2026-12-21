@@ -1,5 +1,6 @@
-use std::borrow::Cow;
-use std::fmt;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt;
 
 use derive_more::{AsRef, Into};
 
@@ -88,10 +89,10 @@ impl fmt::Display for Part {
     }
 }
 
-impl std::str::FromStr for Part {
+impl core::str::FromStr for Part {
     type Err = ErnError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Part::new(Cow::Owned(s.to_owned()))
+        Part::new(s)
     }
 }
 

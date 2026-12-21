@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use core::str::FromStr;
 
 use crate::errors::ErnError;
 use crate::{Account, Category, Domain, EntityRoot, Part, Parts};

@@ -1,5 +1,7 @@
-use std::fmt;
-use std::hash::Hash;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt;
+use core::hash::Hash;
 
 use derive_more::{AsRef, From, Into};
 use mti::prelude::*;
@@ -202,7 +204,7 @@ impl fmt::Display for EntityRoot {
 }
 
 /// Implementation of `FromStr` for `EntityRoot` to create an entity root from a string.
-impl std::str::FromStr for EntityRoot {
+impl core::str::FromStr for EntityRoot {
     type Err = ErnError;
 
     /// Creates an `EntityRoot` from a string.
@@ -269,7 +271,7 @@ impl<'de> Deserialize<'de> for EntityRoot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
+    use core::str::FromStr;
 
     #[test]
     fn test_entity_root_creation() -> anyhow::Result<()> {

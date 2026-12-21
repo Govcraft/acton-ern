@@ -1,5 +1,7 @@
-use std::fmt;
-use std::hash::{Hash, Hasher};
+use alloc::format;
+use alloc::vec::Vec;
+use core::fmt;
+use core::hash::{Hash, Hasher};
 
 use derive_new::new;
 
@@ -137,7 +139,7 @@ impl fmt::Display for Parts {
 
 impl IntoIterator for Parts {
     type Item = Part;
-    type IntoIter = std::vec::IntoIter<Self::Item>;
+    type IntoIter = alloc::vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
@@ -146,7 +148,7 @@ impl IntoIterator for Parts {
 
 impl<'a> IntoIterator for &'a Parts {
     type Item = &'a Part;
-    type IntoIter = std::slice::Iter<'a, Part>;
+    type IntoIter = core::slice::Iter<'a, Part>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
@@ -156,6 +158,8 @@ impl<'a> IntoIterator for &'a Parts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
+    use alloc::vec;
 
     #[test]
     fn test_parts_creation() -> anyhow::Result<()> {

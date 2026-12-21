@@ -1,4 +1,6 @@
-use std::fmt;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt;
 
 use crate::errors::ErnError;
 use derive_more::{AsRef, From, Into};
@@ -93,7 +95,7 @@ impl fmt::Display for Account {
     }
 }
 
-impl std::str::FromStr for Account {
+impl core::str::FromStr for Account {
     type Err = ErnError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {

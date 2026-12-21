@@ -1,4 +1,6 @@
-use std::fmt;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt;
 
 use derive_more::{AsRef, From, Into};
 
@@ -94,7 +96,7 @@ impl fmt::Display for Domain {
     }
 }
 
-impl std::str::FromStr for Domain {
+impl core::str::FromStr for Domain {
     type Err = ErnError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {

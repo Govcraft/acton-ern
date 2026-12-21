@@ -70,7 +70,7 @@
 
 #![allow(missing_docs)]
 
-extern crate core;
+extern crate alloc;
 
 // Re-exporting the public API under the root of the crate for direct access
 pub use builder::*;

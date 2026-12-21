@@ -1,5 +1,7 @@
-use std::fmt;
-use std::hash::Hash;
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::fmt;
+use core::hash::Hash;
 
 use derive_more::{AsRef, From, Into};
 use mti::prelude::*;
@@ -149,7 +151,7 @@ impl fmt::Display for SHA1Name {
 }
 
 /// Implementation of `FromStr` for `SHA1Name` to create an entity from a string.
-impl std::str::FromStr for SHA1Name {
+impl core::str::FromStr for SHA1Name {
     type Err = ErnError;
 
     /// Creates a `SHA1Name` from a string.
@@ -171,7 +173,7 @@ impl std::str::FromStr for SHA1Name {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # use std::str::FromStr;
+    /// # use core::str::FromStr;
     /// # fn example() -> Result<(), ErnError> {
     /// let name1 = SHA1Name::from_str("document-content")?;
     /// let name2 = SHA1Name::new("document-content".to_string())?;
@@ -255,7 +257,7 @@ impl ErnComponent for SHA1Name {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
+    use core::str::FromStr;
 
     #[test]
     fn test_sha1name_deterministic() {

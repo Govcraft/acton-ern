@@ -1,9 +1,15 @@
-use std::cmp::Ordering;
-use std::fmt;
-use std::fmt::{Display, Formatter};
-use std::hash::{Hash, Hasher};
-use std::ops::Add;
-use std::sync::Arc;
+use alloc::format;
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Shared;
+use alloc::string::String;
+#[cfg(target_has_atomic = "ptr")]
+use alloc::sync::Arc as Shared;
+use alloc::vec::Vec;
+use core::cmp::Ordering;
+use core::fmt;
+use core::fmt::{Display, Formatter};
+use core::hash::{Hash, Hasher};
+use core::ops::Add;
 
 use crate::errors::ErnError;
 use crate::model::parts::DEFAULT_MAX_PARTS;
@@ -33,11 +39,11 @@ struct ErnInner {
 /// ERNs can be k-sortable when using `UnixTime` or `Timestamp` ID types, enabling
 /// efficient ordering and range queries.
 ///
-/// Internally wraps its fields in an `Arc`, making `clone()` a cheap atomic
-/// reference-count increment instead of a deep copy.
+/// Clones share the same data through `Arc` on targets with pointer-width atomics.
+/// Other targets use `Rc`, so `Ern` is neither `Send` nor `Sync` there.
 #[derive(Debug, Clone)]
 pub struct Ern {
-    inner: Arc<ErnInner>,
+    inner: Shared<ErnInner>,
 }
 
 impl Ern {
@@ -74,7 +80,7 @@ impl Ern {
         parts: Parts,
     ) -> Self {
         Ern {
-            inner: Arc::new(ErnInner {
+            inner: Shared::new(ErnInner {
                 domain,
                 category,
                 account,
@@ -86,7 +92,7 @@ impl Ern {
 
     fn from_inner(inner: ErnInner) -> Self {
         Ern {
-            inner: Arc::new(inner),
+            inner: Shared::new(inner),
         }
     }
 
@@ -422,7 +428,7 @@ impl Ern {
 
 impl PartialEq for Ern {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.inner, &other.inner) || self.inner == other.inner
+        Shared::ptr_eq(&self.inner, &other.inner) || self.inner == other.inner
     }
 }
 
@@ -563,9 +569,11 @@ impl<'de> serde::Deserialize<'de> for Ern {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
+    use alloc::string::ToString;
+    use alloc::vec;
+    use core::str::FromStr;
+    use core::time::Duration;
     use std::thread::sleep;
-    use std::time::Duration;
 
     use crate::Part;
 

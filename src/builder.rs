@@ -1,5 +1,8 @@
-use std::hash::Hash;
-use std::str::FromStr;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::hash::Hash;
+use core::marker::PhantomData;
+use core::str::FromStr;
 
 use crate::EntityRoot;
 use crate::errors::ErnError;
@@ -30,7 +33,7 @@ use crate::traits::ErnComponent;
 /// ```
 pub struct ErnBuilder<State> {
     builder: PrivateErnBuilder,
-    _marker: std::marker::PhantomData<State>,
+    _marker: PhantomData<State>,
 }
 
 /// Implementation of `ErnBuilder` for the initial state.
@@ -48,7 +51,7 @@ impl ErnBuilder<()> {
     pub fn new() -> ErnBuilder<Domain> {
         ErnBuilder {
             builder: PrivateErnBuilder::new(),
-            _marker: std::marker::PhantomData,
+            _marker: PhantomData,
         }
     }
 }
@@ -109,7 +112,7 @@ impl<Component: ErnComponent + Hash + Clone + PartialEq + Eq> ErnBuilder<Compone
         let root = N::build_root(&part);
         Ok(ErnBuilder {
             builder: self.builder.add_part(N::prefix(), part, root)?,
-            _marker: std::marker::PhantomData,
+            _marker: PhantomData,
         })
     }
 }

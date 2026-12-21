@@ -1,4 +1,5 @@
-use std::convert::Infallible;
+use alloc::string::String;
+use core::convert::Infallible;
 
 /// Errors that can occur when working with Entity Resource Names (ERNs).
 ///
