@@ -3,6 +3,14 @@ mod serde_tests {
     use acton_ern::{Account, Category, Domain, EntityRoot, Ern, Part, Parts, SHA1Name};
 
     #[test]
+    fn rejects_path_separators_inside_one_segment() {
+        let json = r#"{"domain":"app","category":"queue","account":"team",
+            "root":"pool_01h455vb4pex5vsknk084sn02q","parts":["a/b"]}"#;
+        assert!(serde_json::from_str::<Ern>(json).is_err());
+        assert!(serde_yaml::from_str::<Parts>("- a/b").is_err());
+    }
+
+    #[test]
     fn test_domain_serialization() {
         let domain = Domain::new("test-domain").unwrap();
 

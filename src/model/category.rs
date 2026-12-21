@@ -5,12 +5,9 @@ use core::fmt;
 use crate::errors::ErnError;
 use derive_more::{AsRef, Into};
 
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
-
 /// Represents a category in the ERN (Entity Resource Name) system, typically indicating the service.
 #[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Category(pub(crate) String);
 
 impl Category {

@@ -9,7 +9,7 @@ use mti::prelude::*;
 use crate::errors::ErnError;
 
 #[cfg(feature = "serde")]
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Serialize, Serializer};
 
 /// Represents the root component in an Entity Resource Name (ERN).
 ///
@@ -228,18 +228,6 @@ impl Serialize for EntityRoot {
     {
         // Serialize the MagicTypeId as a string
         serializer.serialize_str(self.name.as_ref())
-    }
-}
-
-#[cfg(feature = "serde")]
-impl<'de> Deserialize<'de> for EntityRoot {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        // Deserialize as a string, then create a new EntityRoot
-        let s = String::deserialize(deserializer)?;
-        EntityRoot::new(s).map_err(serde::de::Error::custom)
     }
 }
 

@@ -6,11 +6,8 @@ use derive_more::{AsRef, Into};
 
 use crate::errors::ErnError;
 
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
-
 #[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Part(pub(crate) String);
 
 impl Part {

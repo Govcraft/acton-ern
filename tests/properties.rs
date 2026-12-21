@@ -8,7 +8,39 @@ fn path() -> impl Strategy<Value = Vec<String>> {
     proptest::collection::vec("[A-Za-z0-9_.-]{1,20}", 0..=16)
 }
 
+fn component_input() -> impl Strategy<Value = String> {
+    prop_oneof![
+        "[a-zA-Z0-9]{0,70}",
+        "[a-zA-Z0-9_./:-]{0,70}",
+        "[é中a._-]{1,32}",
+        ".{0,80}",
+    ]
+}
+
 proptest! {
+    #[test]
+    fn component_validation_matches_the_wire_rules(value in component_input()) {
+        let fits = (1..=63).contains(&value.len());
+        let valid = |punctuation: &str| {
+            fits && value.chars().all(|c| c.is_alphanumeric() || punctuation.contains(c))
+        };
+        let edge = |chars: &[char]| value.starts_with(chars) || value.ends_with(chars);
+        prop_assert_eq!(value.parse::<Domain>().is_ok(), valid("-.") && !edge(&['-']));
+        prop_assert_eq!(value.parse::<Category>().is_ok(), valid("-") && !edge(&['-']));
+        prop_assert_eq!(value.parse::<Account>().is_ok(), valid("-_") && !edge(&['-', '_']));
+        prop_assert_eq!(value.parse::<Part>().is_ok(), valid("-_."));
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn deserialization_enforces_component_validation(value in component_input()) {
+        let json = serde_json::to_string(&value)?;
+        prop_assert_eq!(serde_json::from_str::<Domain>(&json).ok(), Domain::new(&value).ok());
+        prop_assert_eq!(serde_json::from_str::<Category>(&json).ok(), Category::new(&value).ok());
+        prop_assert_eq!(serde_json::from_str::<Account>(&json).ok(), Account::new(&value).ok());
+        prop_assert_eq!(serde_json::from_str::<Part>(&json).ok(), Part::new(&value).ok());
+    }
+
     #[test]
     fn extending_a_path_creates_a_distinct_descendant(
         parts in path(),
