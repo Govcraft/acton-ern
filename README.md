@@ -13,9 +13,57 @@ The optional path identifies a resource beneath that root.
 ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings
 ```
 
-## Build and parse a resource name
+Acton ERN 4 requires Rust 1.87 or later. Use `ErnRef` to inspect an identifier
+while its input is available. Use `Ern` to build a new name, extend its path
+or keep it after the input buffer goes out of scope.
 
-Acton ERN 4 requires Rust 1.87 or later. The default build uses `std`.
+## Parse and compare without a heap
+
+`ErnRef<'a>` borrows the original `&'a str` in every build. Disable default
+features to use the crate on a `no_std` target without an allocator.
+
+```toml
+[dependencies]
+acton-ern = { version = "4", default-features = false }
+```
+
+```rust
+use acton_ern::{ErnParseError, ErnRef};
+
+fn main() -> Result<(), ErnParseError> {
+    let base = "ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q";
+    let profile = ErnRef::parse(base)?;
+    let text = "ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings";
+    let settings = ErnRef::try_from(text)?;
+
+    assert_eq!(settings.as_str(), text);
+    assert_eq!(settings.account(), "tenant123");
+    assert_eq!(settings.name(), "profile");
+    assert_eq!(settings.path(), "settings");
+    assert!(settings.parts().eq(["settings"]));
+    assert!(settings.is_child_of(&profile));
+    assert!(profile < settings);
+    assert_eq!(settings.parent(), Some(profile));
+    Ok(())
+}
+```
+
+The root must be a complete TypeID, either a prefix and suffix or a suffix
+alone. A bare name such as `profile` returns `ErnParseError::InvalidRoot`
+even with `std`.
+Parsing, errors, comparison, hashing and walking the path require no heap.
+`domain()`, `category()`, `account()`, `root()`, `name()` and `path()` borrow
+slices of the input. `parts()` yields one segment at a time. `Display` writes
+the full ERN to a formatter.
+
+Sorting compares the root suffix first, then the prefix, domain, category,
+account and finally the path segment by segment. This keeps a parent before
+its descendants and distinguishes resources that share a root.
+
+## Build and parse an owned ERN
+
+The default `std` feature includes `alloc` and supports automatic UUIDv7
+generation.
 
 ```toml
 [dependencies]
@@ -52,6 +100,9 @@ fn main() -> Result<(), ErnError> {
 `add_part` allows up to ten path segments. Use `add_part_with_limit` to choose
 a different maximum. Parsing accepts paths of any depth.
 
+You can compare an `ErnRef` directly with an `Ern`. To keep the identifier
+after releasing the input buffer, convert it with `Ern::try_from(view)?`.
+
 ## Choose a root
 
 | Goal | What to pass to the builder | Requires `std` |
@@ -65,14 +116,14 @@ Store `ern.root().as_str()` to keep the complete TypeID or `ern.to_string()` to
 keep the full ERN. `ern.name()` returns only the prefix, which can be empty.
 Both root types preserve a complete TypeID when given one.
 
-## Use without the standard library
+## Own ERNs without the standard library
 
-Disable the default features for `no_std`. The application must provide an
-allocator because ERNs own strings and path segments.
+Enable `alloc` and supply an allocator to use `Ern`, the builder and owned
+components on a `no_std` target.
 
 ```toml
 [dependencies]
-acton-ern = { version = "4", default-features = false }
+acton-ern = { version = "4", default-features = false, features = ["alloc"] }
 ```
 
 A bare name passed to `EntityRoot` requests automatic UUIDv7 generation.
@@ -98,17 +149,23 @@ fn main() -> Result<(), ErnError> {
 }
 ```
 
-Clones share their data through `Arc` on targets with pointer-width atomics.
+Clones of `Ern` share data through `Arc` on targets with pointer-width atomics.
 Other targets use `Rc`, so `Ern` is neither `Send` nor `Sync` there.
 
 ## Enable Serde
 
-The optional `serde` feature works in both modes. It represents an ERN as a
-struct with `domain`, `category`, `account`, `root` and `parts` fields.
-Deserialization validates each component.
+The optional `serde` feature works in every build. Pick the representation
+that matches the data you exchange.
 
-For `no_std`, use the following dependency and a format that supports `alloc`
-without `std`. For the default build, omit `default-features = false`.
+- `ErnRef` serializes as a single string. Its deserializer must lend the input
+  string, such as an unescaped string in a JSON buffer. This works without
+  `alloc` when the format also supports it.
+- `Ern` serializes as a struct with `domain`, `category`, `account`, `root` and
+  `parts` fields. Deserialization validates each component.
+
+For borrowed names alone, use the configuration below. For owned names on
+`no_std`, use `features = ["alloc", "serde"]`. With `std`, omit
+`default-features = false`.
 
 ```toml
 [dependencies]
@@ -137,9 +194,11 @@ fn main() -> Result<(), ErnError> {
 }
 ```
 
-If you use `mti` types directly with Acton ERN, update to `mti` 2. The
-[4.0.0 changelog](CHANGELOG.md) covers the new default root,
-`std`-only constructors, stricter deserialization and ordering changes.
+If your manifest already disables default features, enable `alloc` to keep
+using `Ern` and `ErnBuilder`, or restore the defaults for automatic UUIDv7
+generation. If you use `mti` types directly with Acton ERN, update to `mti` 2.
+The [4.0.0 changelog](CHANGELOG.md) covers the new default root, `std`-only
+constructors, stricter deserialization and ordering changes.
 
 See the [API documentation](https://docs.rs/acton-ern) for the full interface
 and the [contributing guide](CONTRIBUTING.md) to run the test suite.

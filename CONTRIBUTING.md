@@ -16,15 +16,16 @@ cargo install --locked --version 27.1.0 cargo-mutants
 cargo check --locked --all-features
 ```
 
-Use `cargo add` and `cargo remove` to change dependencies. Keep library
-dependencies compatible with `no_std` and `alloc`. Enable any dependency's
-`std` support through this crate's `std` feature.
+Use `cargo add` and `cargo remove` to change dependencies. Keep `ErnRef` and
+`ErnParseError` usable without a heap. Gate dependencies that require an
+allocator behind `alloc` and platform services behind `std`. Enabling `serde`
+alone must keep the library usable without an allocator.
 
 ## Test a change
 
-[CI](.github/workflows/ci.yml) checks all four combinations of `std` and
-`serde`. Nextest runs unit, integration and property tests. Cargo runs doctests
-separately.
+[CI](.github/workflows/ci.yml) checks six builds. It tests `std`, `no_std` with
+`alloc` and `no_std` without an allocator, each with and without `serde`.
+Nextest runs unit, integration and property tests. Cargo runs doctests separately.
 
 ```bash
 cargo fmt --all -- --check
@@ -39,14 +40,17 @@ check_ern_features
 check_ern_features --all-features
 check_ern_features --no-default-features
 check_ern_features --no-default-features --features serde
+check_ern_features --no-default-features --features alloc
+check_ern_features --no-default-features --features alloc,serde
 ```
 
 Place unit tests alongside the code they exercise and integration tests in
 `tests/`. Cover invalid inputs and boundary values. Aim for at least 80% test
 coverage and benchmark performance-sensitive changes. Add properties to
 [`tests/properties.rs`](tests/properties.rs) for invariants such as round trips,
-deterministic IDs and parent-child relationships. To exercise more generated
-inputs locally, increase the case count.
+deterministic IDs and parent-child relationships. When changing parsing or
+ordering, check that `ErnRef` and `Ern` agree on complete identifiers. To
+exercise more generated inputs locally, increase the case count.
 
 ```bash
 PROPTEST_CASES=1024 cargo nextest run --locked --all-features --test properties
@@ -62,26 +66,40 @@ cargo mutants --all-features --jobs 2
 nextest and writes results to `target/mutants.out/`. For each mutation in
 `missed.txt`, check what behavior changed and add a test that detects it.
 
+To check owned APIs without `std`, keep the supplemental report separate.
+
+```bash
+cargo mutants --no-default-features --features alloc --jobs 2 --output target/alloc
+```
+
 Cargo Mutants generates mutations before Cargo evaluates feature flags.
-A separate `--no-default-features` run can report misses in disabled methods
-such as `Ern::with_domain`, `Ern::with_category` and `Ern::with_account`.
-Check those entries against `caught.txt` from the all-features run.
+The supplemental run excludes `Ern::with_domain`, `Ern::with_category` and
+`Ern::with_account` from the compiled library. If those methods appear in
+`target/alloc/mutants.out/missed.txt`, check them against
+`target/mutants.out/caught.txt` from the all-features run.
 
 ### Check portability
 
-Host tests use the standard library. Check the library on bare-metal targets
-both with and without pointer-width atomics to catch accidental dependencies
-on `std` or `Arc`.
+Host tests use the standard library. The bare-metal checks cover targets
+with and without pointer-width atomics. CI also links a program that uses
+`ErnRef` without a global allocator, so a hidden heap dependency will fail
+at link time.
 
 ```bash
 for target in thumbv6m-none-eabi thumbv7em-none-eabi; do
     cargo check --locked --lib --target "$target" --no-default-features
     cargo check --locked --lib --target "$target" --no-default-features --features serde
+    cargo check --locked --lib --target "$target" --no-default-features --features alloc
+    cargo check --locked --lib --target "$target" --no-default-features --features alloc,serde
+    cargo rustc --manifest-path tests/no-alloc/Cargo.toml --locked --release \
+        --target "$target" -- -C link-arg=--entry=check_ern -C link-arg=--fatal-warnings
 done
 
 rustup toolchain install 1.87.0 --profile minimal
 cargo +1.87.0 check --locked --lib --all-features
+cargo +1.87.0 check --locked --lib --no-default-features
 cargo +1.87.0 check --locked --lib --no-default-features --features serde
+cargo +1.87.0 check --locked --lib --no-default-features --features alloc,serde
 ```
 
 ### Check documentation
@@ -93,6 +111,7 @@ changes. Explain how to migrate existing identifiers when behavior changes.
 ```bash
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --no-default-features --features serde
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --no-default-features --features alloc,serde
 ```
 
 ## Open a pull request
@@ -104,8 +123,10 @@ warnings and address review feedback before merging.
 
 ## Release process for maintainers
 
-1. Update the version in `Cargo.toml` and `Cargo.lock`, date the changelog entry
-   and check the README examples. Commit the release changes.
+1. Update the package version and both lockfiles, including
+   `tests/no-alloc/Cargo.lock`. Check that the fixture's dependency still
+   accepts the new version. Date the changelog entry, check the README
+   examples and commit the release changes.
 2. From the clean release commit, verify the package with
    `cargo +stable publish --locked --registry crates-io --package acton-ern --dry-run`.
 3. When ready to publish, tag the release commit with `v` followed by the exact

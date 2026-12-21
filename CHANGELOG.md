@@ -5,7 +5,7 @@ All notable changes to the Acton ERN project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0] - Unreleased
+## [4.0.0] - 2026-12-20
 
 ### Breaking changes
 
@@ -18,21 +18,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on `mti` if you use its `MagicTypeId` or `MagicTypeIdError` types with Acton ERN.
   The default root is now a valid UUIDv7 TypeID without a prefix. Its name is
   empty, and its full identifier survives parsing and composition.
-- Disabling default features now disables `std`. Automatic UUIDv7 generation
-  from a bare name requires `std`. So do `Default` for `Ern`, `EntityRoot` and
-  `SHA1Name`, and the `Ern::with_domain`, `Ern::with_category` and
-  `Ern::with_account` constructors.
+- Disabling default features now selects `no_std` without an allocator.
+  Enable `alloc` to keep using `Ern`, `ErnBuilder` and owned components.
+  The default `std` feature includes `alloc`.
+- Automatic UUIDv7 generation from a bare name requires `std`. So do `Default`
+  for `Ern`, `EntityRoot` and `SHA1Name`, and the `Ern::with_domain`,
+  `Ern::with_category` and `Ern::with_account` constructors.
 
 ### Added
 
-- `no_std` support with `alloc`, including optional `serde`. Clones share data
-  through `Arc` on targets with pointer-width atomics and `Rc` elsewhere.
+- `ErnRef` parses, compares, hashes and navigates names directly in a borrowed
+  string without heap allocation. `ErnRef::parse` and `TryFrom<&str>` require
+  a complete TypeID and return `ErnParseError` for invalid input.
+- The optional `serde` feature supports borrowed names as strings without
+  `alloc` when the deserializer can lend the input. Owned ERNs retain their
+  structured representation.
+- With `alloc` or `std`, compare borrowed and owned ERNs directly or convert
+  a view to an owned value with `Ern::try_from(view)`. Clones of `Ern` share
+  data through `Arc` on targets with pointer-width atomics and `Rc` elsewhere.
   On `Rc` targets, `Ern` is neither `Send` nor `Sync`.
 - `EntityRoot::new_v7` accepts a TypeID prefix, Unix milliseconds and ten bytes
-  of caller-supplied entropy or sequence data in both feature modes.
-- `Ern` implements `FromStr`. Use `text.parse::<Ern>()` to parse a borrowed string.
+  of caller-supplied entropy or sequence data with either `alloc` or `std`.
+- `Ern` implements `FromStr`. Use `text.parse::<Ern>()` to create an owned ERN.
 - Property and mutation tests cover root generation, hierarchy, parsing and
-  validation. CI checks two bare-metal targets and the minimum Rust version.
+  validation. Allocation tests check that borrowed operations use no heap.
+  CI checks the minimum Rust version and links a program without an allocator
+  on two bare-metal targets.
 
 ### Fixed
 
