@@ -174,15 +174,15 @@ impl<'a> ErnRef<'a> {
     }
 
     // Match MagicTypeId's ordering, which puts the suffix before the prefix.
-    fn key(&self) -> (&str, &str, &str, &str, &str) {
+    fn key(&self) -> [&str; 5] {
         let (prefix, suffix) = self.root().rsplit_once('_').unwrap_or(("", self.root()));
-        (
+        [
             suffix,
             prefix,
             self.domain(),
             self.category(),
             self.account(),
-        )
+        ]
     }
 }
 
@@ -270,13 +270,13 @@ mod owned {
 
     impl ErnRef<'_> {
         fn cmp_owned(&self, other: &Ern) -> Ordering {
-            let key = (
+            let key = [
                 other.root().name().suffix().as_str(),
                 other.name(),
                 other.domain().as_str(),
                 other.category().as_str(),
                 other.account().as_str(),
-            );
+            ];
             self.key().cmp(&key).then_with(|| {
                 self.parts()
                     .cmp(other.parts().into_iter().map(Part::as_str))

@@ -1,7 +1,5 @@
 //! The counting allocator is linked only into this test executable.
 use acton_ern::{ErnParseError, ErnRef};
-#[cfg(feature = "alloc")]
-use core::cmp::Ordering;
 use core::hash::{Hash, Hasher};
 use std::hash::DefaultHasher;
 use std::hint::black_box;
@@ -97,6 +95,28 @@ fn invalid_fields_and_empty_segments_are_identified() {
 }
 
 #[test]
+fn prefixes_follow_typeid_boundaries() {
+    for prefix in ["a", "a__b", &"a".repeat(63)] {
+        let text = format!("ern:a:b:c:{prefix}_{SUFFIX}");
+        assert_eq!(ErnRef::parse(&text).unwrap().name(), prefix);
+    }
+    for prefix in ["", "_a", "a_", "A", "a1", "é", "a-b", &"a".repeat(64)] {
+        let text = format!("ern:a:b:c:{prefix}_{SUFFIX}");
+        assert_eq!(ErnRef::parse(&text), Err(ErnParseError::InvalidRoot));
+    }
+}
+
+#[test]
+fn borrowing_has_no_path_depth_limit() -> Result<(), ErnParseError> {
+    let text = format!("{BASE}{}", "/é".repeat(1024));
+    let view = ErnRef::parse(&text)?;
+    assert_eq!(view.parts().count(), 1024);
+    assert_eq!(view.parent().unwrap().parts().count(), 1023);
+    assert!(view.is_child_of(&ErnRef::parse(BASE)?));
+    Ok(())
+}
+
+#[test]
 fn ordering_uses_the_suffix_then_prefix_scope_and_individual_segments() {
     // In text order a slash follows a dot. In path order "a" precedes "a.b".
     let ordered = [
@@ -117,6 +137,14 @@ fn ordering_uses_the_suffix_then_prefix_scope_and_individual_segments() {
             assert_eq!(left.cmp(right), i.cmp(&j));
             assert_eq!(left.partial_cmp(right), Some(i.cmp(&j)));
             assert_eq!(left == right, i == j);
+            #[cfg(feature = "alloc")]
+            {
+                let owned = acton_ern::Ern::try_from(*right).unwrap();
+                assert_eq!(*left == owned, i == j);
+                assert_eq!(owned == *left, i == j);
+                assert_eq!(left.partial_cmp(&owned), Some(i.cmp(&j)));
+                assert_eq!(owned.partial_cmp(left), Some(j.cmp(&i)));
+            }
         }
     }
 }
@@ -132,8 +160,8 @@ fn comparing_borrowed_and_owned_erns_never_allocates() -> Result<(), acton_ern::
         assert_eq!(reading, owned);
         assert_eq!(owned, reading);
         assert_ne!(reading, other);
-        assert_eq!(reading.partial_cmp(&other), Some(Ordering::Less));
-        assert_eq!(other.partial_cmp(&reading), Some(Ordering::Greater));
+        assert!(reading < other);
+        assert!(other > reading);
     });
     assert_eq!(allocations.count_total, 0);
     Ok(())
