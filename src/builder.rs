@@ -180,14 +180,16 @@ impl PrivateErnBuilder {
     fn build(self) -> Result<Ern, ErnError> {
         let domain = self
             .domain
-            .ok_or(ErnError::MissingPart("domain".to_string()))?;
+            .ok_or_else(|| ErnError::MissingPart("domain".to_string()))?;
         let category = self
             .category
-            .ok_or(ErnError::MissingPart("category".to_string()))?;
+            .ok_or_else(|| ErnError::MissingPart("category".to_string()))?;
         let account = self
             .account
-            .ok_or(ErnError::MissingPart("account".to_string()))?;
-        let root = self.root.ok_or(ErnError::MissingPart("root".to_string()))?;
+            .ok_or_else(|| ErnError::MissingPart("account".to_string()))?;
+        let root = self
+            .root
+            .ok_or_else(|| ErnError::MissingPart("root".to_string()))?;
 
         Ok(Ern::new(domain, category, account, root, self.parts))
     }

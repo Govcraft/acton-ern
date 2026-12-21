@@ -16,7 +16,7 @@ impl Part {
     }
 
     pub fn into_owned(self) -> Part {
-        Part(self.0.to_string())
+        self
     }
 
     /// Creates a new Part with validation.

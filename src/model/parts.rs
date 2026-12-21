@@ -93,7 +93,7 @@ impl Parts {
 
     /// Converts the Parts into an owned version with 'static lifetime
     pub fn into_owned(self) -> Parts {
-        Parts(self.0.into_iter().collect())
+        self
     }
 
     /// Returns the number of parts in the collection.
@@ -125,15 +125,14 @@ impl FromIterator<Part> for Parts {
 impl fmt::Display for Parts {
     /// Formats the collection of parts as a string, joining them with '/'.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            self.0
-                .iter()
-                .map(|p| p.as_str())
-                .collect::<Vec<_>>()
-                .join("/")
-        )
+        if let Some((first, rest)) = self.0.split_first() {
+            f.write_str(first.as_str())?;
+            for part in rest {
+                f.write_str("/")?;
+                f.write_str(part.as_str())?;
+            }
+        }
+        Ok(())
     }
 }
 

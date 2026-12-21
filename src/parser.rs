@@ -1,10 +1,8 @@
-use alloc::string::{String, ToString};
-use alloc::vec::Vec;
+use alloc::string::String;
 use core::str::FromStr;
 
-use crate::EntityRoot;
 use crate::errors::ErnError;
-use crate::model::{Account, Category, Domain, Ern, Part, Parts};
+use crate::model::{Ern, Part};
 
 /// A parser for converting ERN strings into structured `Ern` objects.
 ///
@@ -58,38 +56,56 @@ impl ErnParser {
     /// # }
     /// ```
     pub fn parse(&self) -> Result<Ern, ErnError> {
-        let parts: Vec<String> = self.ern.splitn(5, ':').map(|s| s.to_string()).collect();
+        self.ern.parse()
+    }
+}
 
-        if parts.len() != 5 || parts[0] != "ern" {
+/// Parses a borrowed ERN, allocating only for the owned components and result.
+///
+/// A bare root requests automatic UUIDv7 generation and requires `std`.
+///
+/// ```
+/// # use acton_ern::prelude::*;
+/// # fn main() -> Result<(), ErnError> {
+/// let text = "ern:fleet:devices:team:sensor_01h455vb4pex5vsknk084sn02q/zone/temp";
+/// let ern: Ern = text.parse()?;
+/// assert_eq!(ern.name(), "sensor");
+/// assert_eq!(ern.to_string(), text);
+/// # Ok(())
+/// # }
+/// ```
+impl FromStr for Ern {
+    type Err = ErnError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let mut fields = text.splitn(5, ':');
+        let [
+            Some("ern"),
+            Some(domain),
+            Some(category),
+            Some(account),
+            Some(root_path),
+        ] = core::array::from_fn(|_| fields.next())
+        else {
             return Err(ErnError::InvalidFormat);
-        }
+        };
 
-        let domain = Domain::from_str(&parts[1])?;
-        let category = Category::from_str(&parts[2])?;
-        let account = Account::from_str(&parts[3])?;
-
-        // Split the root and the path part
-        let root_path: Vec<String> = parts[4].splitn(2, '/').map(|s| s.to_string()).collect();
-        let root_str = root_path[0].clone();
-        let root: EntityRoot = EntityRoot::from_str(root_str.as_str())?;
-
-        // Continue with the path parts
-        let mut ern_parts = Vec::new();
-        if root_path.len() > 1 {
-            let path_parts: Vec<String> = root_path[1].split('/').map(|s| s.to_string()).collect();
-            for part in path_parts.iter() {
-                ern_parts.push(Part::from_str(part)?);
-            }
-        }
-
-        let parts = Parts::new(ern_parts);
-        Ok(Ern::new(domain, category, account, root, parts))
+        let mut path = root_path.split('/');
+        let root = path.next().ok_or(ErnError::InvalidFormat)?;
+        Ok(Self::new(
+            domain.parse()?,
+            category.parse()?,
+            account.parse()?,
+            root.parse()?,
+            path.map(Part::from_str).collect::<Result<_, _>>()?,
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::string::ToString;
 
     const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
 
@@ -108,20 +124,28 @@ mod tests {
 
     #[test]
     fn test_invalid_ern_format() {
-        let ern_str = "invalid:ern:format";
-        let parser: ErnParser = ErnParser::new(ern_str.to_string());
-        let result = parser.parse();
-        assert!(result.is_err());
-        assert_eq!(result.err().unwrap(), ErnError::InvalidFormat);
-        // assert_eq!(result.unwrap_err().to_string(), "Invalid Ern format");
+        assert_eq!(
+            "invalid:ern:format".parse::<Ern>(),
+            Err(ErnError::InvalidFormat)
+        );
     }
 
     #[test]
-    fn test_ern_with_invalid_part() -> anyhow::Result<()> {
+    fn empty_segments_are_not_discarded() {
+        for path in ["/", "//item", "/item/", "/item//child"] {
+            let text = alloc::format!("ern:app:queue:account:{POOL}{path}");
+            assert!(matches!(
+                text.parse::<Ern>(),
+                Err(ErnError::ParseFailure("Part", _))
+            ));
+        }
+    }
+
+    #[test]
+    fn test_ern_with_invalid_part() {
         let ern_str = "ern:domain:category:account:root_01h455vb4pex5vsknk084sn02q/invalid:part";
         let parser: ErnParser = ErnParser::new(ern_str.to_string());
         assert_eq!(parser.parse(), Err(ErnError::InvalidPartFormat));
-        Ok(())
     }
 
     #[test]

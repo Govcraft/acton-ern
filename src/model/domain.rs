@@ -16,7 +16,7 @@ impl Domain {
     }
 
     pub fn into_owned(self) -> Domain {
-        Domain(self.0)
+        self
     }
     /// Creates a new Domain with validation.
     ///

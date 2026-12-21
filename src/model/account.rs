@@ -76,7 +76,7 @@ impl Account {
         Ok(Account(val))
     }
     pub fn into_owned(self) -> Account {
-        Account(self.0.to_string())
+        self
     }
 }
 

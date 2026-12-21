@@ -1,4 +1,3 @@
-use alloc::format;
 #[cfg(not(target_has_atomic = "ptr"))]
 use alloc::rc::Rc as Shared;
 use alloc::string::String;
@@ -434,18 +433,19 @@ impl Ern {
 
 impl Display for Ern {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        let mut display = format!(
+        write!(
+            f,
             "{}{}:{}:{}:{}",
             Domain::prefix(),
             self.inner.domain,
             self.inner.category,
             self.inner.account,
             self.inner.root
-        );
-        if !self.inner.parts.0.is_empty() {
-            display = format!("{}/{}", display, self.inner.parts);
+        )?;
+        if !self.inner.parts.is_empty() {
+            write!(f, "/{}", self.inner.parts)?;
         }
-        write!(f, "{}", display)
+        Ok(())
     }
 }
 
@@ -551,7 +551,7 @@ impl<'de> serde::Deserialize<'de> for Ern {
 #[cfg(test)]
 mod tests {
     use alloc::string::ToString;
-    use alloc::vec;
+    use alloc::{format, vec};
     use core::str::FromStr;
 
     use crate::Part;

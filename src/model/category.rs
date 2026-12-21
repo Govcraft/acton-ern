@@ -74,7 +74,7 @@ impl Category {
         Ok(Category(val))
     }
     pub fn into_owned(self) -> Category {
-        Category(self.0.to_string())
+        self
     }
 }
 

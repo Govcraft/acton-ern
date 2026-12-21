@@ -52,7 +52,8 @@ proptest! {
             expected.push('/');
             expected.push_str(part);
         }
-        prop_assert_eq!(ern.to_string(), expected.clone());
+        prop_assert_eq!(ern.to_string(), expected.as_str());
+        prop_assert_eq!(expected.parse::<Ern>()?, ern.clone());
         prop_assert_eq!(ErnParser::new(expected).parse()?, ern.clone());
         #[cfg(feature = "serde")]
         {
