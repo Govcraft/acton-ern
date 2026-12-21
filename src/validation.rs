@@ -1,9 +1,6 @@
 //! Shared validation for both borrowed and owned components. Only the owned
 //! API needs to allocate a detailed error message.
 
-use crate::errors::ErnError;
-use alloc::format;
-
 #[derive(Clone, Copy)]
 pub(crate) enum Component {
     Domain,
@@ -51,7 +48,11 @@ impl Component {
         Ok(())
     }
 
-    pub(crate) fn validate_owned(self, text: &str) -> Result<(), ErnError> {
+    #[cfg(feature = "alloc")]
+    pub(crate) fn validate_owned(self, text: &str) -> Result<(), crate::errors::ErnError> {
+        use crate::errors::ErnError;
+        use alloc::format;
+
         self.validate(text).map_err(|problem| {
             let name = match self {
                 Self::Domain => "Domain",

@@ -1,5 +1,6 @@
 //! The counting allocator is linked only into this test executable.
 use acton_ern::{ErnParseError, ErnRef};
+#[cfg(feature = "alloc")]
 use core::cmp::Ordering;
 use core::hash::{Hash, Hasher};
 use std::hash::DefaultHasher;
@@ -120,6 +121,7 @@ fn ordering_uses_the_suffix_then_prefix_scope_and_individual_segments() {
     }
 }
 
+#[cfg(feature = "alloc")]
 #[test]
 fn comparing_borrowed_and_owned_erns_never_allocates() -> Result<(), acton_ern::prelude::ErnError> {
     use acton_ern::Ern;

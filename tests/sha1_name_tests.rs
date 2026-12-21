@@ -1,3 +1,5 @@
+#![cfg(feature = "alloc")]
+
 use acton_ern::prelude::*;
 
 #[test]

@@ -1,3 +1,5 @@
+#![cfg(feature = "alloc")]
+
 use acton_ern::prelude::*;
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};

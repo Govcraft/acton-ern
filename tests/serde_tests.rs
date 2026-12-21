@@ -1,3 +1,5 @@
+#![cfg(feature = "alloc")]
+
 #[cfg(feature = "serde")]
 mod serde_tests {
     use acton_ern::prelude::ErnError;

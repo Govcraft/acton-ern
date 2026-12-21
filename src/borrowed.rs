@@ -253,6 +253,7 @@ impl<'de: 'a, 'a> serde::Deserialize<'de> for ErnRef<'a> {
     }
 }
 
+#[cfg(feature = "alloc")]
 mod owned {
     use super::ErnRef;
     use crate::{Ern, Part, errors::ErnError};

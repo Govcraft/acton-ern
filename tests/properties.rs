@@ -1,3 +1,5 @@
+#![cfg(feature = "alloc")]
+
 //! Public API properties shared by the std and no_std builds.
 
 use acton_ern::prelude::*;

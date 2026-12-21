@@ -18,13 +18,9 @@ all-features = true
 
 [features]
 default = ["std"]
-std = ["mti/std", "serde?/std"]
+std = ["alloc", "mti/std", "serde?/std"]
+alloc = ["dep:derive_more", "mti/alloc", "serde?/alloc", "serde?/derive"]
 serde = ["dep:serde"]
-
-[dependencies]
-mti = { version = "2.0.0", default-features = false, features = ["alloc"] }
-serde = { version = "1.0.230", features = ["alloc", "derive"], optional = true, default-features = false }
-derive_more = { version = "2.1.1", default-features = false, features = ["as_ref", "from", "into"] }
 
 [dev-dependencies]
 allocation-counter = "0.8.1"
@@ -33,4 +29,9 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 serde_json = "1.0.114"
 serde_test = "1.0.177"
 serde_yaml = "0.9.32"
+
+[dependencies]
+derive_more = { version = "2.1.1", default-features = false, features = ["as_ref", "from", "into"], optional = true }
+mti = { version = "2.0.0", default-features = false }
+serde = { version = "1.0.230", default-features = false, optional = true }
 
