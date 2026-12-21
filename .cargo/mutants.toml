@@ -1,0 +1,6 @@
+test_tool = "nextest"
+# Mutants are generated before Cargo evaluates feature flags.
+features = ["serde"]
+output = "target"
+additional_cargo_args = ["--locked"]
+error_values = ["crate::prelude::ErnError::InvalidFormat"]

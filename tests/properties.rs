@@ -19,6 +19,70 @@ fn component_input() -> impl Strategy<Value = String> {
 
 proptest! {
     #[test]
+    fn supplied_v7_roots_survive_building_and_serialization(
+        prefix in "[a-z]([a-z_]{0,61}[a-z])?",
+        millis in 0..(1_u64 << 48),
+        bytes in any::<[u8; 10]>(),
+        domain in "[a-z][a-z0-9.]{0,24}",
+        category in "[a-z][a-z0-9]{0,24}",
+        account in "[a-z][a-z0-9_-]{0,24}[a-z]",
+        parts in path(),
+    ) {
+        let root = EntityRoot::new_v7(&prefix, millis, &bytes)?;
+        let uuid = root.name().suffix().to_uuid();
+        let timestamp = millis.to_be_bytes();
+        prop_assert_eq!(&uuid.as_bytes()[..6], &timestamp[2..]);
+        let mut payload = bytes;
+        payload[0] = 0x70 | (bytes[0] & 0x0f);
+        payload[2] = 0x80 | (bytes[2] & 0x3f);
+        prop_assert_eq!(&uuid.as_bytes()[6..], &payload);
+
+        let base = ErnBuilder::new()
+            .with::<Domain>(&domain)?
+            .with::<Category>(&category)?
+            .with::<Account>(&account)?
+            .with::<EntityRoot>(root.as_str())?
+            .build()?;
+        prop_assert!(base.parent().is_none());
+        prop_assert_eq!(base.root(), &root);
+        prop_assert_eq!(base.name(), prefix);
+        let ern = base.with_parts(&parts)?;
+        let mut expected = format!("ern:{domain}:{category}:{account}:{root}");
+        for part in &parts {
+            expected.push('/');
+            expected.push_str(part);
+        }
+        prop_assert_eq!(ern.to_string(), expected.clone());
+        prop_assert_eq!(ErnParser::new(expected).parse()?, ern.clone());
+        #[cfg(feature = "serde")]
+        {
+            let json = serde_json::to_string(&ern)?;
+            prop_assert_eq!(serde_json::from_str::<Ern>(&json)?, ern);
+        }
+    }
+
+    #[test]
+    fn composition_obeys_both_segment_and_path_limits(
+        left in path(),
+        right in path(),
+        prefix in "[a-z]{1,45}",
+    ) {
+        let parent = Ern::with_root("pool_01h455vb4pex5vsknk084sn02q")?.with_parts(&left)?;
+        let root = EntityRoot::new_v7(&prefix, 42, &[0; 10])?;
+        let child = Ern::with_root(root.as_str())?.with_parts(&right)?;
+        let combined = parent.clone() + child;
+        let fits = root.as_str().len() <= 63 && left.len() + 1 + right.len() <= DEFAULT_MAX_PARTS;
+        prop_assert_eq!(combined.is_ok(), fits);
+        if let Ok(combined) = combined {
+            let mut expected = left;
+            expected.push(root.to_string());
+            expected.extend(right);
+            prop_assert!(combined.is_child_of(&parent));
+            prop_assert_eq!(combined.parts().to_string(), expected.join("/"));
+        }
+    }
+
+    #[test]
     fn component_validation_matches_the_wire_rules(value in component_input()) {
         let fits = (1..=63).contains(&value.len());
         let valid = |punctuation: &str| {

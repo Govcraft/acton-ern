@@ -6,6 +6,81 @@ const POOL: &str = "pool_01h455vb4pex5vsknk084sn02q";
 const WORKER: &str = "worker_01h455vb4pex5vsknk084sn02q";
 
 #[test]
+fn builder_component_hooks_select_the_root_and_path() -> Result<(), ErnError> {
+    assert!(Domain::build_root(POOL).is_none());
+    assert_eq!(EntityRoot::build_root(POOL), Some(POOL.parse()));
+    assert_eq!(Parts::prefix(), ":");
+    let ern = ErnBuilder::new()
+        .with::<Domain>("fleet")?
+        .with::<Category>("devices")?
+        .with::<Account>("tenant")?
+        .with::<EntityRoot>(POOL)?
+        .with::<Part>("history")?
+        .with::<Parts>("today")?
+        .build()?;
+    assert_eq!(
+        ern.to_string(),
+        format!("ern:fleet:devices:tenant:{POOL}/history/today")
+    );
+    Ok(())
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn convenience_constructors_validate_and_keep_the_supplied_component() -> Result<(), ErnError> {
+    assert_eq!(Ern::with_domain("fleet")?.domain().as_str(), "fleet");
+    assert_eq!(
+        Ern::with_category("devices")?.category().as_str(),
+        "devices"
+    );
+    assert_eq!(Ern::with_account("tenant")?.account().as_str(), "tenant");
+    assert!(Ern::with_domain("").is_err());
+    assert!(Ern::with_category("").is_err());
+    assert!(Ern::with_account("").is_err());
+    Ok(())
+}
+
+#[test]
+fn owned_components_preserve_nondefault_values() -> Result<(), ErnError> {
+    assert_eq!(Domain::new("fleet")?.into_owned().as_str(), "fleet");
+    assert_eq!(Category::new("devices")?.into_owned().as_str(), "devices");
+    assert_eq!(Account::new("tenant")?.into_owned().as_str(), "tenant");
+    assert_eq!(Part::new("history")?.into_owned().as_str(), "history");
+    Ok(())
+}
+
+#[test]
+fn root_input_limits_are_inclusive() {
+    let at_limit = "a".repeat(255).parse::<EntityRoot>();
+    #[cfg(feature = "std")]
+    assert!(at_limit.is_ok());
+    #[cfg(not(feature = "std"))]
+    assert!(matches!(at_limit, Err(ErnError::IdGenerationFailure(_))));
+    assert!(matches!(
+        "a".repeat(256).parse::<EntityRoot>(),
+        Err(ErnError::ParseFailure("EntityRoot", _))
+    ));
+    assert!("é".repeat(512).parse::<SHA1Name>().is_ok());
+    assert!(matches!(
+        "a".repeat(1025).parse::<SHA1Name>(),
+        Err(ErnError::ParseFailure("SHA1Name", _))
+    ));
+}
+
+#[test]
+fn parser_requires_the_scheme_and_all_fields() {
+    for invalid in [
+        format!("urn:app:events:team:{POOL}"),
+        "ern:app:events:team".to_string(),
+    ] {
+        assert_eq!(
+            ErnParser::new(invalid).parse(),
+            Err(ErnError::InvalidFormat)
+        );
+    }
+}
+
+#[test]
 fn ordered_collections_distinguish_every_component() -> Result<(), ErnError> {
     let base = Ern::with_root(POOL)?;
     let child = base.add_part("child")?;

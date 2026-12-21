@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn test_parts_into_owned() -> anyhow::Result<()> {
         let parts = Parts::new(vec![Part::new("segment1")?, Part::new("segment2")?]);
-        let owned_parts: Parts = parts;
+        let owned_parts = parts.into_owned();
         assert_eq!(owned_parts.to_string(), "segment1/segment2");
         Ok(())
     }
