@@ -2,6 +2,7 @@ use alloc::string::String;
 use core::str::FromStr;
 
 use crate::errors::ErnError;
+use crate::fields::Fields;
 use crate::model::{Ern, Part};
 
 /// A parser for converting ERN strings into structured `Ern` objects.
@@ -78,26 +79,16 @@ impl FromStr for Ern {
     type Err = ErnError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let mut fields = text.splitn(5, ':');
-        let [
-            Some("ern"),
-            Some(domain),
-            Some(category),
-            Some(account),
-            Some(root_path),
-        ] = core::array::from_fn(|_| fields.next())
-        else {
-            return Err(ErnError::InvalidFormat);
-        };
-
-        let mut path = root_path.split('/');
-        let root = path.next().ok_or(ErnError::InvalidFormat)?;
+        let fields = Fields::split(text).ok_or(ErnError::InvalidFormat)?;
         Ok(Self::new(
-            domain.parse()?,
-            category.parse()?,
-            account.parse()?,
-            root.parse()?,
-            path.map(Part::from_str).collect::<Result<_, _>>()?,
+            fields.domain.parse()?,
+            fields.category.parse()?,
+            fields.account.parse()?,
+            fields.root.parse()?,
+            fields
+                .parts()
+                .map(Part::from_str)
+                .collect::<Result<_, _>>()?,
         ))
     }
 }

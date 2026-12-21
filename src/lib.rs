@@ -78,6 +78,7 @@ pub use traits::*;
 
 mod builder;
 mod errors;
+mod fields;
 mod model;
 mod parser;
 mod traits;
