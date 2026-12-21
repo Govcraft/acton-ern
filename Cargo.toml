@@ -9,6 +9,7 @@ repository = "https://github.com/govcraft/acton-ern"
 documentation = "https://docs.rs/acton-ern"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
+exclude = ["/.idea", "/.gitignore"]
 keywords = ["ID", "resource-management", "cloud", "actor", "distributed-systems"]
 categories = ["api-bindings", "data-structures", "network-programming", "authentication", "no-std"]
 
