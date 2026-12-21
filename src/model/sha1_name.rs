@@ -50,7 +50,7 @@ impl SHA1Name {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let name1 = SHA1Name::new("document-content".to_string())?;
     /// let name2 = SHA1Name::new("document-content".to_string())?;
     ///
@@ -69,7 +69,7 @@ impl SHA1Name {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let name = SHA1Name::new("document-content".to_string())?;
     /// let id_str = name.as_str();
     ///
@@ -94,7 +94,7 @@ impl SHA1Name {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let name1 = SHA1Name::new("document-content".to_string())?;
     /// let name2 = SHA1Name::new("document-content".to_string())?;
     ///
@@ -128,7 +128,7 @@ impl core::str::FromStr for SHA1Name {
     /// ```
     /// # use acton_ern::prelude::*;
     /// # use core::str::FromStr;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let name1 = SHA1Name::from_str("document-content")?;
     /// let name2 = SHA1Name::new("document-content".to_string())?;
     ///

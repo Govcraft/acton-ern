@@ -24,15 +24,9 @@ struct ErnInner {
 
 /// Represents an Entity Resource Name (ERN), which uniquely identifies resources in distributed systems.
 ///
-/// An ERN follows the URN format and has the structure:
-/// `ern:domain:category:account:root/path/to/resource`
-///
-/// Each component serves a specific purpose:
-/// - `domain`: Classifies the resource (e.g., internal, external, custom domains)
-/// - `category`: Specifies the service or category within the system
-/// - `account`: Identifies the owner or account responsible for the resource
-/// - `root`: A unique identifier for the root of the resource hierarchy
-/// - `parts`: Optional path-like structure showing the resource's position within the hierarchy
+/// In `ern:domain:category:account:root/path/to/resource`, the [`Domain`],
+/// [`Category`] and [`Account`] scope the [`EntityRoot`]. The optional [`Parts`]
+/// identify a descendant beneath that root.
 ///
 /// Sorting compares the root TypeID first, preserving UUIDv7 time ordering.
 /// For equal roots, the domain, category, account and path break ties in that
@@ -60,12 +54,12 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let ern = Ern::new(
     ///     Domain::new("my-app")?,
     ///     Category::new("users")?,
     ///     Account::new("tenant123")?,
-    ///     EntityRoot::new("profile".to_string())?,
+    ///     EntityRoot::new("profile_01h455vb4pex5vsknk084sn02q".to_string())?,
     ///     Parts::new(vec![Part::new("settings")?]),
     /// );
     /// # Ok(())
@@ -122,25 +116,21 @@ impl Ern {
 
     /// Returns the root's human-readable name, without the generated suffix.
     ///
-    /// This is the name the ERN was created from (`worker`), not the full root identifier
-    /// (`worker_01h455vb4pex…`). Because the name is stable across roots minted from the
-    /// same input, it is what you derive a deterministic child path from.
+    /// This is the TypeID prefix, such as `worker` in `worker_01h455vb4pex…`.
+    /// Prefixes can be sanitized during generation. A prefixless root returns
+    /// an empty string.
     ///
     /// # Example
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let parent = Ern::with_root("pool")?;
-    /// let requested = Ern::with_root("worker")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let parent = Ern::with_root("pool_01h455vb4pex5vsknk084sn02q")?;
+    /// let requested = Ern::with_root("worker_01h455vb4pex5vsknk084sn02q")?;
     ///
     /// assert_eq!(requested.name(), "worker");
     ///
-    /// // Deriving by name is deterministic; folding the whole root is not
-    /// assert_eq!(
-    ///     parent.add_part(requested.name())?,
-    ///     parent.add_part(requested.name())?
-    /// );
+    /// assert_eq!(parent.add_part(requested.name())?, parent.add_part("worker")?);
     /// # Ok(())
     /// # }
     /// ```
@@ -150,7 +140,8 @@ impl Ern {
 
     /// Creates a new ERN with the given root and default values for other components.
     ///
-    /// This is a convenient way to create an ERN when you only care about the root component.
+    /// Pass a complete TypeID to preserve its identity. A bare name requests
+    /// a fresh UUIDv7 root and requires the `std` feature.
     ///
     /// # Arguments
     ///
@@ -165,8 +156,10 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let ern = Ern::with_root("profile")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let ern = Ern::with_root("profile_01h455vb4pex5vsknk084sn02q")?;
+    /// assert_eq!(ern.name(), "profile");
+    /// assert!(ern.parts().is_empty());
     /// # Ok(())
     /// # }
     /// ```
@@ -183,8 +176,8 @@ impl Ern {
 
     /// Creates a new ERN based on an existing ERN but with a different root.
     ///
-    /// This method preserves all other components (domain, category, account, parts)
-    /// but replaces the root with a new value.
+    /// The domain, category, account and path stay the same. A complete
+    /// TypeID works in all builds. Generating a root from a bare name requires `std`.
     ///
     /// # Arguments
     ///
@@ -199,9 +192,11 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let ern1 = Ern::with_root("profile")?;
-    /// let ern2 = ern1.with_new_root("settings")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let ern1 = Ern::with_root("profile_01h455vb4pex5vsknk084sn02q")?;
+    /// let ern2 = ern1.with_new_root("settings_01h455vb4pex5vsknk084sn02q")?;
+    /// assert_eq!(ern2.name(), "settings");
+    /// assert_eq!(ern2.account(), ern1.account());
     /// # Ok(())
     /// # }
     /// ```
@@ -274,10 +269,11 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let ern1 = Ern::with_root("profile")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let ern1 = Ern::with_root("profile_01h455vb4pex5vsknk084sn02q")?;
     /// let ern2 = ern1.add_part("settings")?;
     /// let ern3 = ern2.add_part("appearance")?;
+    /// assert_eq!(ern3.parts().to_string(), "settings/appearance");
     /// # Ok(())
     /// # }
     /// ```
@@ -287,9 +283,8 @@ impl Ern {
 
     /// Adds a new part to the ERN's path, bounded by a caller-chosen maximum.
     ///
-    /// Identical to [`add_part`](Self::add_part) except that the path depth limit is yours to
-    /// pick rather than [`DEFAULT_MAX_PARTS`]. Deep hierarchies - a supervision tree nesting
-    /// past ten levels, for instance - need this.
+    /// Use this to override [`DEFAULT_MAX_PARTS`] when [`Self::add_part`] would
+    /// allow too many or too few levels in a hierarchy.
     ///
     /// # Arguments
     ///
@@ -306,8 +301,8 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let mut ern = Ern::with_root("supervisor")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let mut ern = Ern::with_root("supervisor_01h455vb4pex5vsknk084sn02q")?;
     /// for i in 0..20 {
     ///     ern = ern.add_part_with_limit(format!("level{i}"), 64)?;
     /// }
@@ -338,6 +333,10 @@ impl Ern {
         }))
     }
 
+    /// Replaces the entire path, validating each [`Part`] independently.
+    ///
+    /// Like parsing, this accepts paths of any depth. Use
+    /// [`Self::add_part_with_limit`] to enforce a bound while appending parts.
     pub fn with_parts(
         &self,
         parts: impl IntoIterator<Item = impl Into<String>>,
@@ -354,10 +353,9 @@ impl Ern {
 
     /// Checks if this ERN is a child of another ERN.
     ///
-    /// An ERN is considered a child of another ERN if:
-    /// 1. They have the same domain, category, account, and root
-    /// 2. The child's parts start with all of the parent's parts
-    /// 3. The child has more parts than the parent
+    /// This includes descendants at any depth. Their domain, category, account
+    /// and root must match. The parent's path must be a strict prefix of the
+    /// child's path.
     ///
     /// # Arguments
     ///
@@ -372,8 +370,8 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let parent = Ern::with_root("profile")?.add_part("settings")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let parent = Ern::with_root("profile_01h455vb4pex5vsknk084sn02q")?.add_part("settings")?;
     /// let child = parent.add_part("appearance")?;
     ///
     /// assert!(child.is_child_of(&parent));
@@ -405,8 +403,8 @@ impl Ern {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let ern1 = Ern::with_root("profile")?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let ern1 = Ern::with_root("profile_01h455vb4pex5vsknk084sn02q")?;
     /// let ern2 = ern1.add_part("settings")?;
     /// let ern3 = ern2.add_part("appearance")?;
     ///
@@ -453,22 +451,18 @@ impl Display for Ern {
 ///
 /// The result keeps the left-hand side's domain, category, account, and root, then extends
 /// its path with the right-hand side's root followed by the right-hand side's own parts.
-/// Folding the right-hand root into the path is what makes `parent + child` carry the
-/// child's name; dropping it would discard half the input.
+/// The operation returns a `Result` because both size limits apply.
 ///
-/// This operation is fallible, so `Output` is a `Result`:
-///
-/// * The right-hand root must form a valid `Part`. A root is at most 63 characters plus a
-///   26-character suffix, which can exceed the 63-character limit on a part.
-/// * The combined path must stay within the 10-part maximum.
+/// * The entire right-hand root, including its suffix, must fit in a 63-byte [`Part`].
+/// * The combined path must stay within [`DEFAULT_MAX_PARTS`].
 ///
 /// # Example
 ///
 /// ```
 /// # use acton_ern::prelude::*;
-/// # fn example() -> Result<(), ErnError> {
-/// let parent = Ern::with_root("pool")?;
-/// let child = (parent.clone() + Ern::with_root("worker")?)?;
+/// # fn main() -> Result<(), ErnError> {
+/// let parent = Ern::with_root("pool_01h455vb4pex5vsknk084sn02q")?;
+/// let child = (parent.clone() + Ern::with_root("worker_01h455vb4pex5vsknk084sn02q")?)?;
 ///
 /// assert!(child.to_string().contains("worker"));
 /// assert!(child.is_child_of(&parent));

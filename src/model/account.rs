@@ -11,9 +11,11 @@ use derive_more::{AsRef, From, Into};
 pub struct Account(pub(crate) String);
 
 impl Account {
+    /// Borrows the account as a string slice.
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
     /// Creates a new Account with validation.
     ///
     /// # Arguments
@@ -72,6 +74,8 @@ impl Account {
 
         Ok(Account(val))
     }
+
+    /// Returns this owned account without copying its contents.
     pub fn into_owned(self) -> Account {
         self
     }

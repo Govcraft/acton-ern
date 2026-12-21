@@ -1,79 +1,76 @@
-//! # Acton Entity Resource Name (ERN) Library
+//! Entity Resource Names (ERNs) identify a resource and its position in a hierarchy.
 //!
-//! `acton-ern` is a Rust library for working with Entity Resource Names (ERNs), which are structured identifiers
-//! used to uniquely identify and manage hierarchical resources across different services and partitions in distributed systems.
-//! While ERNs follow the Uniform Resource Name (URN) format defined in [RFC 8141](https://tools.ietf.org/html/rfc8141),
-//! they extend beyond standard URNs by offering additional features like k-sortability and type-safe construction.
+//! An [`Ern`] has the form `ern:domain:category:account:root/part/part`.
+//! The root is a TypeID. The path is optional. Parse an existing identifier
+//! with [`str::parse`] or build one component at a time with [`ErnBuilder`].
 //!
-//! ## Key Features
-//!
-//! - **Structured Resource Naming**: Create standardized, hierarchical resource identifiers that are both human-readable and machine-parseable
-//! - **K-Sortable Identifiers**: When using `UnixTime` or `Timestamp` ID types, ERNs can be efficiently sorted and queried by creation time
-//! - **Content-Addressable IDs**: When using `SHA1Name` ID type, generate deterministic IDs based on content
-//! - **Type-Safe Construction**: The builder pattern ensures ERNs are constructed correctly at compile time
-//! - **Flexible ID Types**: Choose the right ID type for your use case (time-based ordering or content-based addressing)
-//! - **Hierarchical Relationships**: Model parent-child relationships between resources naturally
-//! - **Serialization Support**: Serialize and deserialize ERNs to/from JSON and YAML (with the `serde` feature)
-//!
-//! ## Crate Structure
-//!
-//! - `builder`: Type-safe builder pattern for constructing ERNs
-//! - `parser`: Tools for parsing ERN strings into structured components
-//! - `model`: Component models (Domain, Category, Account, Root, Part)
-//! - `traits`: Common traits used across the crate
-//!
-//! ## Basic Usage
-//!
-//! ```rust,ignore
+//! ```
 //! use acton_ern::prelude::*;
-//!
-//! // Create a time-ordered, sortable ERN
-//! let ern = ErnBuilder::new()
-//!     .with::<Domain>("my-app")?
-//!     .with::<Category>("users")?
-//!     .with::<Account>("tenant123")?
-//!     .with::<EntityRoot>("profile")?
-//!     .with::<Part>("settings")?
-//!     .build()?;
-//!
-//! // Parse an ERN from a string
-//! let ern_str = "ern:my-app:users:tenant123:profile_01h9xz7n2e5p6q8r3t1u2v3w4x/settings";
-//! let parsed_ern = ErnParser::new(ern_str.to_string()).parse()?;
+//! # fn main() -> Result<(), ErnError> {
+//! let text = "ern:fleet:devices:team:sensor_01h455vb4pex5vsknk084sn02q";
+//! let sensor: Ern = text.parse()?;
+//! let reading = sensor.add_part("temperature")?;
+//! assert_eq!(sensor.name(), "sensor");
+//! assert_eq!(reading.parent(), Some(sensor));
+//! assert_eq!(reading.to_string(), format!("{text}/temperature"));
+//! # Ok(())
+//! # }
 //! ```
 //!
-//! ## Serialization/Deserialization
+//! ## Choosing a root
 //!
-//! With the `serde` feature enabled, ERNs can be serialized to and deserialized from formats like JSON and YAML:
+//! * A complete TypeID, including a prefixless suffix, keeps its identity.
+//! * With the default `std` feature, [`Ern::with_root`] and [`EntityRoot::new`]
+//!   can also generate a fresh UUIDv7 identifier from a bare name.
+//! * [`EntityRoot::new_v7`] accepts Unix milliseconds and ten bytes of caller-supplied
+//!   entropy or sequence data. The caller is responsible for fresh inputs.
+//! * [`SHA1Name`] derives a deterministic UUIDv5 from a name. Since version 4,
+//!   it hashes the full input in the DNS namespace. To keep an older assignment,
+//!   pass its stored TypeID instead of recomputing it from the original name.
 //!
-//! ```rust,ignore
-//! // Enable the serde feature in Cargo.toml:
-//! // acton-ern = { version = "3.1.0", features = ["serde"] }
-//!
+//! ```
 //! use acton_ern::prelude::*;
-//! use serde_json;
-//!
-//! // Create an ERN
-//! let ern = ErnBuilder::new()
+//! # fn main() -> Result<(), ErnError> {
+//! let report = ErnBuilder::new()
 //!     .with::<Domain>("my-app")?
-//!     .with::<Category>("users")?
+//!     .with::<Category>("reports")?
 //!     .with::<Account>("tenant123")?
-//!     .with::<EntityRoot>("profile")?
+//!     .with::<SHA1Name>("report-1")?
 //!     .build()?;
-//!
-//! // Serialize to JSON
-//! let json = serde_json::to_string(&ern)?;
-//!
-//! // Deserialize from JSON
-//! let deserialized: Ern = serde_json::from_str(&json)?;
+//! assert_eq!(report.root().as_str(), "report-1".parse::<SHA1Name>()?.as_str());
+//! # Ok(())
+//! # }
 //! ```
 //!
+//! ## Using `no_std`
+//!
+//! Disable default features and provide a global allocator. The crate uses
+//! `alloc` for owned strings, paths and shared storage. Clones use `Arc` on
+//! targets with pointer-width atomics and `Rc` elsewhere.
+//!
+//! ```toml
+//! [dependencies]
+//! acton-ern = { version = "4", default-features = false }
+//! ```
+//!
+//! Both examples above work without `std`. Requesting automatic UUIDv7
+//! generation from a bare name then returns [`prelude::ErnError::IdGenerationFailure`].
+//! The `Default` implementations for `Ern`, `EntityRoot` and `SHA1Name` require
+//! `std`, as do `Ern::with_domain`, `Ern::with_category` and `Ern::with_account`.
+//!
+//! Enable the optional `serde` feature in either mode to serialize and
+//! deserialize ERNs. Each component is validated during deserialization.
 
 #![cfg_attr(not(feature = "std"), no_std)]
-#![allow(missing_docs)]
+#![warn(missing_docs)]
 
 extern crate alloc;
 
-// Re-exporting the public API under the root of the crate for direct access
+// Keep the published quick start in the same test matrix as the API examples.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}
+
 pub use builder::*;
 pub use model::*;
 pub use parser::*;

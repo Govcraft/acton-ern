@@ -66,7 +66,7 @@ impl Parts {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
+    /// # fn main() -> Result<(), ErnError> {
     /// let mut parts = Parts::default();
     /// for i in 0..32 {
     ///     parts = parts.add_part_with_limit(Part::new(format!("level{i}"))?, 64)?;

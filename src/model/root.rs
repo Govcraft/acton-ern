@@ -72,12 +72,10 @@ impl EntityRoot {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let root1 = EntityRoot::new("resource1".to_string())?;
-    /// let root2 = EntityRoot::new("resource2".to_string())?;
-    ///
-    /// // Compare roots by their MagicTypeId
-    /// let comparison = root1.name().cmp(root2.name());
+    /// # fn main() -> Result<(), ErnError> {
+    /// let earlier = EntityRoot::new_v7("resource", 41, &[0; 10])?;
+    /// let later = EntityRoot::new_v7("resource", 42, &[0; 10])?;
+    /// assert!(earlier.name() < later.name());
     /// # Ok(())
     /// # }
     /// ```
@@ -91,12 +89,10 @@ impl EntityRoot {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let root = EntityRoot::new("profile".to_string())?;
-    /// let id_str = root.as_str();
-    ///
-    /// // The string will contain the original name followed by a timestamp-based suffix
-    /// assert!(id_str.starts_with("profile_"));
+    /// # fn main() -> Result<(), ErnError> {
+    /// let id = "profile_01h455vb4pex5vsknk084sn02q";
+    /// let root: EntityRoot = id.parse()?;
+    /// assert_eq!(root.as_str(), id);
     /// # Ok(())
     /// # }
     /// ```
@@ -104,22 +100,18 @@ impl EntityRoot {
         &self.name
     }
 
-    /// Returns the human-readable name of this root, without the generated suffix.
+    /// Returns the TypeID prefix without the suffix.
     ///
-    /// Where [`as_str`](Self::as_str) yields the full identifier (`worker_01h455vb4pex…`),
-    /// this yields just the name it was created from (`worker`). That name is stable across
-    /// roots minted from the same input, which makes it the right value to derive a
-    /// deterministic child path from:
+    /// Use the prefix to give different instances of a worker the same child path.
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let parent = Ern::with_root("pool")?;
-    /// let requested = Ern::with_root("worker")?;
-    ///
-    /// // Same child every time, regardless of when `requested` was minted
-    /// let child = parent.add_part(requested.name())?;
-    /// assert_eq!(child, parent.add_part(requested.name())?);
+    /// # fn main() -> Result<(), ErnError> {
+    /// let parent = Ern::with_root("pool_01h455vb4pex5vsknk084sn02q")?;
+    /// let first = EntityRoot::new_v7("worker", 41, &[0; 10])?;
+    /// let next = EntityRoot::new_v7("worker", 42, &[0; 10])?;
+    /// assert_ne!(first, next);
+    /// assert_eq!(parent.add_part(first.name_str())?, parent.add_part(next.name_str())?);
     /// # Ok(())
     /// # }
     /// ```
@@ -131,11 +123,9 @@ impl EntityRoot {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let root = EntityRoot::new("profile".to_string())?;
-    ///
-    /// assert_eq!(root.name_str(), "profile");
-    /// assert!(root.as_str().starts_with("profile_"));
+    /// # fn main() -> Result<(), ErnError> {
+    /// let root: EntityRoot = "01h455vb4pex5vsknk084sn02q".parse()?;
+    /// assert_eq!(root.name_str(), "");
     /// # Ok(())
     /// # }
     /// ```
@@ -157,15 +147,17 @@ impl EntityRoot {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let root = EntityRoot::new("profile".to_string())?;
+    /// # fn main() -> Result<(), ErnError> {
+    /// let stored = "profile_01h455vb4pex5vsknk084sn02q";
+    /// let root = EntityRoot::new(stored.to_string())?;
+    /// assert_eq!(root.as_str(), stored);
     ///
-    /// // The ID will contain the original name followed by a timestamp-based suffix
-    /// assert!(root.to_string().starts_with("profile_"));
-    ///
-    /// // Re-creating from a formed identifier preserves it
-    /// let same = EntityRoot::new(root.to_string())?;
-    /// assert_eq!(root, same);
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// // With the default std feature, generate a new ID from a name.
+    /// let fresh = EntityRoot::new("profile".to_string())?;
+    /// assert_eq!(fresh.name_str(), "profile");
+    /// # }
     /// # Ok(())
     /// # }
     /// ```

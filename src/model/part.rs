@@ -6,15 +6,18 @@ use derive_more::{AsRef, Into};
 
 use crate::errors::ErnError;
 
+/// One segment of the path after an ERN root.
 #[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Part(pub(crate) String);
 
 impl Part {
+    /// Borrows the path segment as a string slice.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
+    /// Returns this owned path segment without copying its contents.
     pub fn into_owned(self) -> Part {
         self
     }

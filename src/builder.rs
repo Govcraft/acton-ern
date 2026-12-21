@@ -20,14 +20,15 @@ use crate::traits::ErnComponent;
 ///
 /// ```
 /// # use acton_ern::prelude::*;
-/// # fn example() -> Result<(), ErnError> {
+/// # fn main() -> Result<(), ErnError> {
 /// let ern = ErnBuilder::new()
 ///     .with::<Domain>("my-app")?
 ///     .with::<Category>("users")?
 ///     .with::<Account>("tenant123")?
-///     .with::<EntityRoot>("profile")?
+///     .with::<EntityRoot>("profile_01h455vb4pex5vsknk084sn02q")?
 ///     .with::<Part>("settings")?
 ///     .build()?;
+/// assert_eq!(ern.parts().to_string(), "settings");
 /// # Ok(())
 /// # }
 /// ```
@@ -60,7 +61,7 @@ impl ErnBuilder<()> {
 impl ErnBuilder<Part> {
     /// Finalizes the building process and constructs the ERN.
     ///
-    /// This method is available after at least one `Part` has been added.
+    /// Call this immediately after adding the root to create an ERN with an empty path.
     ///
     /// # Returns
     ///
@@ -75,7 +76,7 @@ impl ErnBuilder<Part> {
 impl ErnBuilder<Parts> {
     /// Finalizes the building process and constructs the ERN.
     ///
-    /// This method is available after multiple `Part`s have been added.
+    /// This method is available after one or more path segments have been added.
     ///
     /// # Returns
     ///

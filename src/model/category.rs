@@ -11,9 +11,11 @@ use derive_more::{AsRef, Into};
 pub struct Category(pub(crate) String);
 
 impl Category {
+    /// Borrows the category as a string slice.
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
     /// Creates a new Category with validation.
     ///
     /// # Arguments
@@ -70,6 +72,8 @@ impl Category {
 
         Ok(Category(val))
     }
+
+    /// Returns this owned category without copying its contents.
     pub fn into_owned(self) -> Category {
         self
     }

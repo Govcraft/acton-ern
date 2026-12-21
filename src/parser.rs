@@ -24,7 +24,7 @@ impl ErnParser {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// let parser = ErnParser::new("ern:my-app:users:tenant123:profile/settings".to_string());
+    /// let parser = ErnParser::new("ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings".to_string());
     /// ```
     pub fn new(ern: String) -> Self {
         Self { ern }
@@ -44,8 +44,8 @@ impl ErnParser {
     ///
     /// ```
     /// # use acton_ern::prelude::*;
-    /// # fn example() -> Result<(), ErnError> {
-    /// let parser = ErnParser::new("ern:my-app:users:tenant123:profile/settings".to_string());
+    /// # fn main() -> Result<(), ErnError> {
+    /// let parser = ErnParser::new("ern:my-app:users:tenant123:profile_01h455vb4pex5vsknk084sn02q/settings".to_string());
     /// let ern = parser.parse()?;
     ///
     /// assert_eq!(ern.domain().as_str(), "my-app");
