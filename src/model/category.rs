@@ -1,8 +1,8 @@
-use alloc::format;
 use alloc::string::{String, ToString};
 use core::fmt;
 
 use crate::errors::ErnError;
+use crate::validation::Component;
 use derive_more::{AsRef, Into};
 
 /// Represents a category in the ERN (Entity Resource Name) system, typically indicating the service.
@@ -34,43 +34,9 @@ impl Category {
     /// * `Ok(Category)` - If validation passes
     /// * `Err(ErnError)` - If validation fails
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
-        let val = value.into();
-
-        // Check if empty
-        if val.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "Category",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if val.len() > 63 {
-            return Err(ErnError::ParseFailure(
-                "Category",
-                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
-            ));
-        }
-
-        // Check for valid characters
-        let valid_chars = val.chars().all(|c| c.is_alphanumeric() || c == '-');
-
-        if !valid_chars {
-            return Err(ErnError::ParseFailure(
-                "Category",
-                "can only contain alphanumeric characters and hyphens".to_string(),
-            ));
-        }
-
-        // Check if starts or ends with hyphen
-        if val.starts_with('-') || val.ends_with('-') {
-            return Err(ErnError::ParseFailure(
-                "Category",
-                "cannot start or end with a hyphen".to_string(),
-            ));
-        }
-
-        Ok(Category(val))
+        let value = value.into();
+        Component::Category.validate_owned(&value)?;
+        Ok(Self(value))
     }
 
     /// Returns this owned category without copying its contents.
@@ -108,6 +74,7 @@ impl core::str::FromStr for Category {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
 
     #[test]
     fn test_category_creation() -> anyhow::Result<()> {

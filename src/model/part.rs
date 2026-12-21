@@ -1,10 +1,10 @@
-use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use core::fmt;
 
 use derive_more::{AsRef, Into};
 
 use crate::errors::ErnError;
+use crate::validation::Component;
 
 /// One segment of the path after an ERN root.
 #[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
@@ -41,42 +41,8 @@ impl Part {
     /// * `Err(ErnError)` - If validation fails
     pub fn new(value: impl Into<String>) -> Result<Part, ErnError> {
         let value = value.into();
-
-        // Check for reserved characters
-        if value.contains(':') || value.contains('/') {
-            return Err(ErnError::InvalidPartFormat);
-        }
-
-        // Check if empty
-        if value.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "Part",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if value.len() > 63 {
-            return Err(ErnError::ParseFailure(
-                "Part",
-                format!("length exceeds maximum of 63 bytes (got {})", value.len()),
-            ));
-        }
-
-        // Check for valid characters
-        let valid_chars = value
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '-' || c == '_' || c == '.');
-
-        if !valid_chars {
-            return Err(ErnError::ParseFailure(
-                "Part",
-                "can only contain alphanumeric characters, hyphens, underscores, and dots"
-                    .to_string(),
-            ));
-        }
-
-        Ok(Part(value))
+        Component::Part.validate_owned(&value)?;
+        Ok(Self(value))
     }
 }
 
@@ -102,6 +68,7 @@ impl core::str::FromStr for Part {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
 
     #[test]
     fn test_part_creation() -> anyhow::Result<()> {

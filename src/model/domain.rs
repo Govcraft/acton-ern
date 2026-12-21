@@ -1,10 +1,10 @@
-use alloc::format;
 use alloc::string::{String, ToString};
 use core::fmt;
 
 use derive_more::{AsRef, From, Into};
 
 use crate::errors::ErnError;
+use crate::validation::Component;
 
 /// The namespace that groups related services in an ERN.
 #[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
@@ -40,45 +40,9 @@ impl Domain {
     /// * `Ok(Domain)` - If validation passes
     /// * `Err(ErnError)` - If validation fails
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
-        let val = value.into();
-
-        // Check if empty
-        if val.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "Domain",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if val.len() > 63 {
-            return Err(ErnError::ParseFailure(
-                "Domain",
-                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
-            ));
-        }
-
-        // Check for valid characters
-        let valid_chars = val
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '-' || c == '.');
-
-        if !valid_chars {
-            return Err(ErnError::ParseFailure(
-                "Domain",
-                "can only contain alphanumeric characters, hyphens, and dots".to_string(),
-            ));
-        }
-
-        // Check if starts or ends with hyphen
-        if val.starts_with('-') || val.ends_with('-') {
-            return Err(ErnError::ParseFailure(
-                "Domain",
-                "cannot start or end with a hyphen".to_string(),
-            ));
-        }
-
-        Ok(Domain(val))
+        let value = value.into();
+        Component::Domain.validate_owned(&value)?;
+        Ok(Self(value))
     }
 }
 
@@ -98,13 +62,14 @@ impl core::str::FromStr for Domain {
     type Err = ErnError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Domain::new(s.to_string())
+        Domain::new(s)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
 
     #[test]
     fn test_domain_creation() {

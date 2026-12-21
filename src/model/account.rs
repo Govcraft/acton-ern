@@ -1,8 +1,8 @@
-use alloc::format;
 use alloc::string::{String, ToString};
 use core::fmt;
 
 use crate::errors::ErnError;
+use crate::validation::Component;
 use derive_more::{AsRef, From, Into};
 
 /// Represents an account identifier in the ERN (Entity Resource Name) system.
@@ -34,45 +34,9 @@ impl Account {
     /// * `Ok(Account)` - If validation passes
     /// * `Err(ErnError)` - If validation fails
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
-        let val = value.into();
-
-        // Check if empty
-        if val.is_empty() {
-            return Err(ErnError::ParseFailure(
-                "Account",
-                "cannot be empty".to_string(),
-            ));
-        }
-
-        // Check length
-        if val.len() > 63 {
-            return Err(ErnError::ParseFailure(
-                "Account",
-                format!("length exceeds maximum of 63 bytes (got {})", val.len()),
-            ));
-        }
-
-        // Check for valid characters
-        let valid_chars = val
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
-
-        if !valid_chars {
-            return Err(ErnError::ParseFailure(
-                "Account",
-                "can only contain alphanumeric characters, hyphens, and underscores".to_string(),
-            ));
-        }
-
-        // Check if starts or ends with hyphen or underscore
-        if val.starts_with(['-', '_'].as_ref()) || val.ends_with(['-', '_'].as_ref()) {
-            return Err(ErnError::ParseFailure(
-                "Account",
-                "cannot start or end with a hyphen or underscore".to_string(),
-            ));
-        }
-
-        Ok(Account(val))
+        let value = value.into();
+        Component::Account.validate_owned(&value)?;
+        Ok(Self(value))
     }
 
     /// Returns this owned account without copying its contents.
@@ -110,6 +74,7 @@ impl core::str::FromStr for Account {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
 
     #[test]
     fn test_account_creation() -> anyhow::Result<()> {

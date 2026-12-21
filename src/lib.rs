@@ -81,6 +81,7 @@ mod errors;
 mod model;
 mod parser;
 mod traits;
+mod validation;
 
 pub mod prelude {
     //! The prelude module for `acton-ern`.
