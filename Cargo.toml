@@ -21,7 +21,7 @@ serde = ["dep:serde"]
 derive-new = "0.7.0"
 derive_more = { version = "2.0.1", features = ["full"]}
 thiserror = "2.0.12"
-mti = "1.0.0"
+mti = "2.0.0"
 # Optional dependencies
 serde = { version = "1.0.197", features = ["derive"], optional = true }
 

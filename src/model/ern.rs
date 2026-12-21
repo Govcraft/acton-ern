@@ -772,12 +772,28 @@ mod tests {
     }
 
     #[test]
-    fn test_add_erns_rejects_empty_root() -> anyhow::Result<()> {
-        // A default root carries no name, so there is nothing valid to fold into the path.
+    fn test_add_erns_preserves_prefixless_default_root() -> anyhow::Result<()> {
         let parent = ern_with("rootp", &[])?;
-        let result = parent + Ern::default();
+        let child = Ern::default();
+        let root = child.root().as_str();
 
-        assert!(result.is_err());
+        assert!(child.name().is_empty());
+        assert_eq!(root, child.root().name().suffix().as_str());
+        assert_eq!(crate::ErnParser::new(child.to_string()).parse()?, child);
+        assert_eq!((parent + child.clone())?.parts().to_string(), root);
+        Ok(())
+    }
+
+    #[test]
+    fn test_add_erns_rejects_root_too_long_for_part() -> anyhow::Result<()> {
+        let parent = ern_with("rootp", &[])?;
+        let child = ern_with(&"a".repeat(37), &[])?;
+
+        assert_eq!(child.root().as_str().len(), 64);
+        assert!(matches!(
+            parent + child,
+            Err(ErnError::ParseFailure("Part", _))
+        ));
         Ok(())
     }
 
