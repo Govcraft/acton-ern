@@ -1,14 +1,33 @@
-use alloc::string::{String, ToString};
+use alloc::borrow::Cow;
+use alloc::string::String;
 use core::fmt;
 
 use crate::errors::ErnError;
 use crate::validation::Component;
-use derive_more::{AsRef, From, Into};
 
 /// Represents an account identifier in the ERN (Entity Resource Name) system.
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
+// The default borrows a constant, so a default `Ern` does not allocate for it.
+#[derive(Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Account(pub(crate) String);
+pub struct Account(pub(crate) Cow<'static, str>);
+
+impl AsRef<str> for Account {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for Account {
+    fn from(value: String) -> Self {
+        Self(Cow::Owned(value))
+    }
+}
+
+impl From<Account> for String {
+    fn from(value: Account) -> Self {
+        value.0.into_owned()
+    }
+}
 
 impl Account {
     /// Borrows the account as a string slice.
@@ -36,7 +55,7 @@ impl Account {
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
         let value = value.into();
         Component::Account.validate_owned(&value)?;
-        Ok(Self(value))
+        Ok(Self(Cow::Owned(value)))
     }
 
     /// Returns this owned account without copying its contents.
@@ -47,7 +66,7 @@ impl Account {
 
 impl Default for Account {
     fn default() -> Self {
-        Account("component".to_string())
+        Account(Cow::Borrowed("component"))
     }
 }
 

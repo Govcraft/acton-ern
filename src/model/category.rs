@@ -1,14 +1,27 @@
-use alloc::string::{String, ToString};
+use alloc::borrow::Cow;
+use alloc::string::String;
 use core::fmt;
 
 use crate::errors::ErnError;
 use crate::validation::Component;
-use derive_more::{AsRef, Into};
 
 /// Represents a category in the ERN (Entity Resource Name) system, typically indicating the service.
-#[derive(AsRef, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
+// The default borrows a constant, so a default `Ern` does not allocate for it.
+#[derive(Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Category(pub(crate) String);
+pub struct Category(pub(crate) Cow<'static, str>);
+
+impl AsRef<str> for Category {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<Category> for String {
+    fn from(value: Category) -> Self {
+        value.0.into_owned()
+    }
+}
 
 impl Category {
     /// Borrows the category as a string slice.
@@ -36,7 +49,7 @@ impl Category {
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
         let value = value.into();
         Component::Category.validate_owned(&value)?;
-        Ok(Self(value))
+        Ok(Self(Cow::Owned(value)))
     }
 
     /// Returns this owned category without copying its contents.
@@ -47,7 +60,7 @@ impl Category {
 
 impl Default for Category {
     fn default() -> Self {
-        Category("reactive".to_string())
+        Category(Cow::Borrowed("reactive"))
     }
 }
 

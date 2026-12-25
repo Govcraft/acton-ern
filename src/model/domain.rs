@@ -1,15 +1,33 @@
-use alloc::string::{String, ToString};
+use alloc::borrow::Cow;
+use alloc::string::String;
 use core::fmt;
-
-use derive_more::{AsRef, From, Into};
 
 use crate::errors::ErnError;
 use crate::validation::Component;
 
 /// The namespace that groups related services in an ERN.
-#[derive(AsRef, From, Into, Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
+// The default borrows a constant, so a default `Ern` does not allocate for it.
+#[derive(Eq, Debug, PartialEq, Clone, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Domain(pub(crate) String);
+pub struct Domain(pub(crate) Cow<'static, str>);
+
+impl AsRef<str> for Domain {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for Domain {
+    fn from(value: String) -> Self {
+        Self(Cow::Owned(value))
+    }
+}
+
+impl From<Domain> for String {
+    fn from(value: Domain) -> Self {
+        value.0.into_owned()
+    }
+}
 
 impl Domain {
     /// Borrows the domain as a string slice.
@@ -42,13 +60,13 @@ impl Domain {
     pub fn new(value: impl Into<String>) -> Result<Self, ErnError> {
         let value = value.into();
         Component::Domain.validate_owned(&value)?;
-        Ok(Self(value))
+        Ok(Self(Cow::Owned(value)))
     }
 }
 
 impl Default for Domain {
     fn default() -> Self {
-        Domain("acton".to_string())
+        Domain(Cow::Borrowed("acton"))
     }
 }
 

@@ -5,6 +5,20 @@ All notable changes to the Acton ERN project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Breaking changes
+
+- `Domain`, `Category` and `Account` implement `AsRef<str>` in place of
+  `AsRef<String>`. Call `as_str()` or `as_ref()` for a string slice. Converting
+  to and from `String` is unchanged.
+
+### Changed
+
+- `Domain::default()`, `Category::default()` and `Account::default()` no longer
+  allocate, and neither does cloning them. An `Ern` built with the three
+  defaults makes three fewer allocations.
+
 ## [4.0.0] - 2026-12-20
 
 ### Breaking changes
